@@ -1,6 +1,5 @@
-## MaCRoBLue 1.1.2
+## MaCRoBLue 1.1.3
 
-- Sunucu durumu ana ekranda görünür: TCP için dinlenen IP:port, Bluetooth seri (SPP) için dinleme durumu.
-- Sunucular ekran kapalıyken de yanıt verir (işlemci ve Wi-Fi uyanık tutulur); TCP portu açılamazsa 3 sn'de bir yeniden denenir.
-- Talimata SPP / COM portu için eşleştirme sırası eklendi: uygulama açık ve sunucu açıkken eşleştirin.
-- Not: Önceki sürümü kaldırıp kurun (imza farklı). 1.1.0'da sunucular varsayılan kapalıydı; bu sürümde açık başlar.
+- Telefon açıldığında ve uygulama güncellendiğinde arka plan hizmeti kendiliğinden başlar: son bilgisayara Bluetooth ile yeniden bağlanır, TCP ve Bluetooth seri komut sunucuları dinlemeye başlar. Uygulamayı açmaya gerek yoktur.
+- Komut sunucuları hiçbir onay sormaz; bağlantı ya da port düşerse kendiliğinden yeniden dinler.
+- Not: Önceki sürümü kaldırıp kurun (imza farklı). İlk açılışta Bluetooth ve bildirim izni bir kez istenir.

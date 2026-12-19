@@ -32,7 +32,7 @@ girdisi olarak iletir.
   gelen bağlantılar kabul edilir. İnternetten erişim yoktur.
 - Aynı anda en fazla 4 bağlantı.
 - Sunucu durumu uygulamanın ana ekranında, bağlantı kartının altında yazar (ör. `TCP: 192.168.1.56:5577 dinleniyor`).
-  Sunucular ön plan hizmetinde çalışır; ekran kapalıyken de yanıt verir. "port açılamadı" yazıyorsa uygulama 3 sn'de bir yeniden dener.
+  Sunucular ön plan hizmetinde çalışır; ekran kapalıyken de yanıt verir. Telefon açılınca kendiliğinden başlar (1.1.3+). "port açılamadı" yazıyorsa uygulama 3 sn'de bir yeniden dener.
 
 ### Bluetooth seri (SPP / RFCOMM)
 - Servis adı `MaCRoBLue Komut`, UUID `00001101-0000-1000-8000-00805F9B34FB`.
