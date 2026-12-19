@@ -1,5 +1,5 @@
-## MaCRoBLue 1.1.3
+## MaCRoBLue 1.2.0
 
-- Telefon açıldığında ve uygulama güncellendiğinde arka plan hizmeti kendiliğinden başlar: son bilgisayara Bluetooth ile yeniden bağlanır, TCP ve Bluetooth seri komut sunucuları dinlemeye başlar. Uygulamayı açmaya gerek yoktur.
-- Komut sunucuları hiçbir onay sormaz; bağlantı ya da port düşerse kendiliğinden yeniden dinler.
-- Not: Önceki sürümü kaldırıp kurun (imza farklı). İlk açılışta Bluetooth ve bildirim izni bir kez istenir.
+- Otomatik güncelleme: uygulama açılışta ve arka planda 6 saatte bir GitHub'daki son sürümü denetler, yeni APK'yı kendiliğinden indirir ve kurulum ekranını açar (arka plandaysa "Güncelleme hazır" bildirimi gelir). Android'in kurulum onayına bir kez dokunmak yeterlidir.
+- Bu sürümden itibaren tüm sürümler aynı kalıcı anahtarla imzalanır; sonraki güncellemeler eski sürümün üstüne kurulur.
+- **Son kez:** Bu sürüme geçerken eski sürümü kaldırıp kurun.

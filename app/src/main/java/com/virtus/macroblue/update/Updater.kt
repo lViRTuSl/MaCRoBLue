@@ -122,6 +122,22 @@ class Updater(private val context: Context) {
 
     fun dismiss() { _state.value = UpdateState.Idle }
 
+    /** Kurulum ekranı bu dosya için bir kez kendiliğinden açıldı mı. */
+    @Volatile var autoPrompted: String? = null
+
+    /** Sessiz denetim; yeni sürüm varsa kendiliğinden indirir. Hazır dosyayı döner. */
+    suspend fun auto(): File? {
+        when (val s = _state.value) {
+            is UpdateState.Ready -> return s.file.takeIf { it.exists() }
+            is UpdateState.Downloading -> return null
+            else -> {}
+        }
+        check(silent = true)
+        val a = _state.value as? UpdateState.Available ?: return null
+        download(a.release)
+        return (_state.value as? UpdateState.Ready)?.file
+    }
+
     companion object {
         fun isNewer(remote: String, local: String): Boolean {
             fun parts(v: String) = v.split('.', '-').mapNotNull { it.toIntOrNull() }

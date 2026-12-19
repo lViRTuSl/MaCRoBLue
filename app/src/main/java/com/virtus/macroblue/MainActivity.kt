@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestPermissions()
         if (hub.store.state.value.settings.autoUpdateCheck) {
-            lifecycleScope.launch { hub.updater.check(silent = true) }
+            lifecycleScope.launch { hub.updater.auto()?.let { promptInstall(it) } }
         }
         setContent { MacroBlueTheme { MainScreen(hub, this) } }
     }
@@ -54,5 +54,13 @@ class MainActivity : ComponentActivity() {
         if (hub.keyboard.hasPermission()) {
             if (!hub.serviceRunning.value) MacroService.start(this) else hub.keyboard.start()
         }
+        (hub.updater.state.value as? com.virtus.macroblue.update.UpdateState.Ready)?.let { promptInstall(it.file) }
+    }
+
+    /** İndirilen güncellemenin kurulum ekranını dosya başına bir kez kendiliğinden açar. */
+    private fun promptInstall(file: java.io.File) {
+        if (hub.updater.autoPrompted == file.path || !file.exists()) return
+        hub.updater.autoPrompted = file.path
+        hub.updater.install(file)
     }
 }
