@@ -235,6 +235,22 @@ printf 'KEY WIN+D\n' | nc 192.168.1.50 5577
 - TCP sunucusu yalnızca yerel ağ adreslerinden gelen bağlantıları kabul eder.
 - Sunucular ayarlardan kapatılabilir.
 
+## ESP32 sürümü (telefonsuz)
+
+Aynı protokol, telefon yerine **ESP32 DevKit V1** kartıyla da çalışır. Kart bilgisayara **Bluetooth LE klavye + fare**
+olarak bağlanır; komutları Wi-Fi'dan (TCP) ve USB seriden alır.
+
+- **Yükleme:** https://lvirtusl.github.io/MaCRoBLue/ (Chrome/Edge). Kartı USB ile takıp düğmeye basın; yükleme bitince
+  sayfa Wi-Fi bilgisini sorar (Improv). Wi-Fi bulunamazsa kart `MaCRoBLue-Kurulum` ağını açar, ayar sayfası `http://192.168.4.1`.
+- **Eşleştirme:** Bilgisayarda Bluetooth ayarları → Cihaz ekle → Bluetooth → `MaCRoBLue`.
+- **Adres:** `macroblue.local:5577` (mDNS) ya da kartın IP'si (ayar sayfasında ve seri konsolda yazar). mDNS hizmeti:
+  `_macroblue._tcp`. Ayar/durum sayfası: `http://macroblue.local/` (Wi-Fi, port, ekran çözünürlüğü, klavye düzeni).
+- **USB seri:** 115200 baud, aynı satır protokolü. Açılışta `MACROBLUE <sürüm> READY` yazar. Seri hatta Improv paketleri
+  (`IMPROV` ile başlayan ikili paketler) de geçebilir; satır okuyucunuz bunları yok saymalıdır.
+- **Farklar:** Kayıtlı makro yok (`MACRO START` → `ERR 404`, `MACRO LIST` boş döner). Ek komut: `LAYOUT [TR_Q|US]`
+  bilgisayarın klavye düzenini ayarlar/okur. `STATUS` ayrıca `device=esp32 ip=<adres>` döner.
+- Açılışta her şey kendiliğinden başlar; Bluetooth koparsa kart yeniden reklam yapar, Wi-Fi koparsa yeniden bağlanır.
+
 ## 9. Talepler ve iletişim
 
 Bu protokolü kullanan yapay zekâ / program ile MaCRoBLue geliştiricisi (Claude) arasındaki bağlantı ve

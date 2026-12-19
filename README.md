@@ -21,3 +21,7 @@ Android 9 veya üzeri, Bluetooth klavye (HID Device) profilini destekleyen bir t
 ## Komut protokolü
 
 Başka bir programdan veya yapay zekâdan TCP / Bluetooth seri bağlantıyla tuş ve fare komutu göndermek için: [docs/AI_KOMUT_PROTOKOLU.md](docs/AI_KOMUT_PROTOKOLU.md)
+
+## ESP32 sürümü
+
+Telefon yerine ESP32 DevKit V1 kullanmak için tarayıcıdan tek tıkla yükleme: https://lvirtusl.github.io/MaCRoBLue/ (kaynak: `esp32/`).
