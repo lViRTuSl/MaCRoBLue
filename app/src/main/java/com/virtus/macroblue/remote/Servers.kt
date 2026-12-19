@@ -45,10 +45,14 @@ class TcpCommandServer(private val port: Int) : CommandSource {
     private val count = AtomicInteger()
 
     override fun start(router: CommandRouter) {
+        running = true
         thread(name = "tcp-accept", isDaemon = true) {
+          while (running) {
             try {
                 val ss = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(port)) }
                 server = ss
+                val ips = localAddresses()
+                router.report("TCP", if (ips.isEmpty()) "port $port dinleniyor (Wi-Fi yok)" else ips.joinToString(", ") { "$it:$port" } + " dinleniyor")
                 while (!ss.isClosed) {
                     val s = ss.accept()
                     val addr = s.inetAddress
@@ -69,15 +73,23 @@ class TcpCommandServer(private val port: Int) : CommandSource {
                         }
                     }
                 }
-            } catch (e: Exception) { Log.i(TAG, "tcp server stopped: ${e.message}") }
+            } catch (e: Exception) {
+                Log.i(TAG, "tcp server: ${e.message}")
+                runCatching { server?.close() }
+                if (running) { router.report("TCP", "port $port açılamadı, yeniden deneniyor: ${e.message}"); Thread.sleep(3000) }
+            }
+          }
         }
     }
 
     override fun stop() {
+        running = false
         runCatching { server?.close() }
         server = null
         synchronized(clients) { clients.forEach { runCatching { it.close() } }; clients.clear() }
     }
+
+    @Volatile private var running = false
 
     private fun isLocal(a: InetAddress): Boolean {
         if (a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress) return true
@@ -118,6 +130,7 @@ class BtCommandServer(private val context: Context) : CommandSource {
                     val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return@thread
                     val ss = adapter.listenUsingRfcommWithServiceRecord("MaCRoBLue Komut", SPP_UUID)
                     server = ss
+                    router.report("SPP", "Bluetooth seri (SPP) dinleniyor")
                     while (running) {
                         val s = ss.accept()
                         if (synchronized(clients) { clients.size } >= MAX_CLIENTS) { runCatching { s.close() }; continue }
@@ -131,6 +144,7 @@ class BtCommandServer(private val context: Context) : CommandSource {
                 } catch (e: Exception) {
                     Log.i(TAG, "bt server: ${e.message}")
                     runCatching { server?.close() }
+                    if (running) router.report("SPP", "Bluetooth seri bekliyor: ${e.message ?: "Bluetooth kapalı"}")
                     if (running) Thread.sleep(3000) // Bluetooth kapalıysa bekleyip yeniden dene
                 }
             }

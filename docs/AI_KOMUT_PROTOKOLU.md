@@ -31,9 +31,14 @@ girdisi olarak iletir.
 - Yalnızca **yerel ağdan** (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 100.64.0.0/10, localhost, IPv6 yerel)
   gelen bağlantılar kabul edilir. İnternetten erişim yoktur.
 - Aynı anda en fazla 4 bağlantı.
+- Sunucu durumu uygulamanın ana ekranında, bağlantı kartının altında yazar (ör. `TCP: 192.168.1.56:5577 dinleniyor`).
+  Sunucular ön plan hizmetinde çalışır; ekran kapalıyken de yanıt verir. "port açılamadı" yazıyorsa uygulama 3 sn'de bir yeniden dener.
 
 ### Bluetooth seri (SPP / RFCOMM)
 - Servis adı `MaCRoBLue Komut`, UUID `00001101-0000-1000-8000-00805F9B34FB`.
+- **COM portu için eşleştirme sırası:** Windows SPP hizmetini yalnızca eşleştirme anında görür. Uygulama açık ve
+  Bluetooth seri sunucu açıkken (ana ekranda "SPP: … dinleniyor" yazarken) eşleştirin. Telefon daha önce eşleştirildiyse
+  ve COM portu yoksa: bilgisayarda telefonu Bluetooth listesinden kaldırın, uygulamada "Yeni eşleştir" ile yeniden eşleştirin.
 - Windows'ta telefon eşleştirildikten sonra "Seri Bağlantı Noktası (COM)" olarak görünür; COM portuna
   bağlanıp aynı metin protokolünü kullanın. Python'da `pyserial` veya `socket.AF_BLUETOOTH` kullanılabilir.
 

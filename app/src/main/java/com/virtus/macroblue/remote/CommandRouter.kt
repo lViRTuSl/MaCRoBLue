@@ -30,7 +30,14 @@ class CommandRouter(private val hub: Hub) {
     private val sources = mutableListOf<CommandSource>()
 
     @Synchronized fun register(source: CommandSource) { sources += source; source.start(this) }
-    @Synchronized fun stopAll() { sources.forEach { runCatching { it.stop() } }; sources.clear() }
+    @Synchronized fun stopAll() { sources.forEach { runCatching { it.stop() } }; sources.clear(); serverStatus.value = emptyMap() }
+
+    /** Sunucuların durumu (ana ekranda gösterilir): ad -> açıklama. */
+    val serverStatus = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
+
+    fun report(name: String, text: String?) {
+        serverStatus.value = if (text == null) serverStatus.value - name else serverStatus.value + (name to text)
+    }
 
     private val kb get() = hub.keyboard
     private val settings get() = hub.store.state.value.settings

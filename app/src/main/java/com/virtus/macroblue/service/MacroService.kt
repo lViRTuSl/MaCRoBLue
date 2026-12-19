@@ -64,9 +64,10 @@ class MacroService : Service() {
         servers = hub.scope.launch {
             hub.store.state.map { Triple(it.settings.tcpServer, it.settings.tcpPort, it.settings.btServer) }
                 .distinctUntilChanged()
-                .collect { (tcp, _, _) ->
+                .collect { (tcp, _, bt) ->
                     hub.applyServers(this@MacroService, true)
                     setWifiLock(tcp)
+                    setWakeLock(tcp || bt)
                 }
         }
         observer = hub.scope.launch {
@@ -103,6 +104,19 @@ class MacroService : Service() {
     private var servers: kotlinx.coroutines.Job? = null
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
 
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+
+    /** Ekran kapalıyken de sunucular yanıt versin diye işlemciyi uyanık tut. */
+    private fun setWakeLock(on: Boolean) {
+        if (on && wakeLock == null) {
+            wakeLock = runCatching {
+                getSystemService(android.os.PowerManager::class.java)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MaCRoBLue:server")
+                    .apply { setReferenceCounted(false); acquire() }
+            }.getOrNull()
+        } else if (!on) { runCatching { wakeLock?.release() }; wakeLock = null }
+    }
+
     @Suppress("DEPRECATION")
     private fun setWifiLock(on: Boolean) {
         if (on && wifiLock == null) {
@@ -115,7 +129,7 @@ class MacroService : Service() {
     }
 
     private fun quit() {
-        servers?.cancel(); hub.applyServers(this, false); setWifiLock(false)
+        servers?.cancel(); hub.applyServers(this, false); setWifiLock(false); setWakeLock(false)
         hub.engine.stopAll()
         hub.keyboard.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -124,7 +138,7 @@ class MacroService : Service() {
 
     override fun onDestroy() {
         observer?.cancel()
-        servers?.cancel(); hub.applyServers(this, false); setWifiLock(false)
+        servers?.cancel(); hub.applyServers(this, false); setWifiLock(false); setWakeLock(false)
         runCatching { unregisterReceiver(btReceiver) }
         hub.engine.stopAll()
         hub.serviceRunning.value = false

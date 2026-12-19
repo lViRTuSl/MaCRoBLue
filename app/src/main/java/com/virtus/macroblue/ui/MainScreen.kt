@@ -250,6 +250,13 @@ private fun ConnectionCard(hub: Hub, activity: MainActivity, status: HidStatus) 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val servers by hub.commands.serverStatus.collectAsStateWithLifecycle()
+            if (servers.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                servers.toSortedMap().forEach { (name, text) ->
+                    Text("$name: $text", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
