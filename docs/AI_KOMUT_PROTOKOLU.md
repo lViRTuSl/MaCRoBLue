@@ -1,0 +1,240 @@
+# MaCRoBLue Komut Protokolü (yapay zekâ / otomasyon için kullanma talimatı)
+
+Bu belge, başka bir programın ya da yapay zekânın **MaCRoBLue** uygulamasına komut gönderip bilgisayarda
+tuşlara bastırması ve fareyi kullanması için gereken her şeyi anlatır. MaCRoBLue çalışan Android telefon,
+bilgisayara **Bluetooth klavye + fare** olarak bağlıdır; aldığı her komutu bilgisayara gerçek bir klavye/fare
+girdisi olarak iletir.
+
+```
+[Senin programın / yapay zekâ] --TCP veya Bluetooth seri--> [Telefon: MaCRoBLue] --Bluetooth HID--> [Bilgisayar]
+```
+
+> Bilgisayar ekranını göremezsin. Koordinatları ekran görüntüsünden ya da kullanıcıdan alman gerekir.
+> Komutlar körlemesine uygulanır; her adımdan sonra mümkünse ekranı başka bir yolla doğrula.
+
+---
+
+## 1. Hazırlık (kullanıcı yapar)
+
+1. Telefonda MaCRoBLue açık ve bilgisayara bağlı olmalı (ana ekranda "Bağlı: …").
+2. **Fare için yeniden eşleştirme:** 1.1.0'dan önceki bir sürümle eşleştirildiyse, bilgisayarın Bluetooth
+   listesinden telefonu kaldırıp uygulamadaki **"Yeni eşleştir"** ile tekrar eşleştirin. Aksi hâlde bilgisayar
+   fareyi tanımaz (klavye çalışır, fare çalışmaz).
+3. Ayarlar → **Komut sunucusu**:
+   - **TCP sunucusu** açılır. Ekranda `192.168.x.y:5577` gibi adres görünür.
+   - İstenirse **Bluetooth seri sunucu (SPP)** açılır.
+   - **Ekran genişliği / yüksekliği** bilgisayarın ekran çözünürlüğüne ayarlanır (ör. 1920 × 1080).
+   - **Erişim anahtarı** kopyalanıp komut gönderecek programa verilir.
+
+## 2. Bağlantı
+
+### TCP (önerilen)
+- Adres: telefonun yerel ağ IP'si, varsayılan port **5577**.
+- Yalnızca **yerel ağdan** (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 100.64.0.0/10, localhost, IPv6 yerel)
+  gelen bağlantılar kabul edilir. İnternetten erişim yoktur.
+- Aynı anda en fazla 4 bağlantı.
+
+### Bluetooth seri (SPP / RFCOMM)
+- Servis adı `MaCRoBLue Komut`, UUID `00001101-0000-1000-8000-00805F9B34FB`.
+- Windows'ta telefon eşleştirildikten sonra "Seri Bağlantı Noktası (COM)" olarak görünür; COM portuna
+  bağlanıp aynı metin protokolünü kullanın. Python'da `pyserial` veya `socket.AF_BLUETOOTH` kullanılabilir.
+
+### Biçim
+- Metin, **UTF-8**, her komut bir satır, satır sonu `\n` (`\r\n` de olur).
+- Bağlanınca sunucu tek satır karşılama gönderir: `MACROBLUE <sürüm> AUTH_REQUIRED`
+- Her komuta **tam bir satır** yanıt gelir. Komutlar sırayla, bir öncekinin bitmesi beklenerek çalışır.
+  Yanıtı almadan yeni komut gönderebilirsin; sıraya girer.
+- İsteğe bağlı etiket: satırı `#etiket ` ile başlatırsan yanıt da aynı etiketle başlar
+  (`#7 CLICK 100 200` → `#7 OK`).
+- `//` ile başlayan satırlar ve boş satırlar yok sayılır (yanıt gelmez).
+
+## 3. Yanıtlar ve hata kodları
+
+| Yanıt | Anlamı |
+|---|---|
+| `OK` veya `OK <veri>` | Komut uygulandı. |
+| `ERR 400 …` | Sözdizimi hatası: eksik/yanlış argüman, aralık dışı sayı, bilinmeyen komut. |
+| `ERR 401 …` | Önce `AUTH <anahtar>` gerekli ya da anahtar yanlış. |
+| `ERR 403 …` | Yerel ağ dışından bağlantı ya da istemci sınırı (bağlantı kapanır). |
+| `ERR 404 …` | Bilinmeyen tuş adı ya da makro adı. |
+| `ERR 413 …` | Satır 64 KB'dan uzun. |
+| `ERR 422 …` | `TYPE` metninde seçili klavye düzeninde yazılamayan karakter var (hiçbir şey yazılmaz). |
+| `ERR 500 …` | Bilgisayara rapor gönderilemedi (bağlantı koptu vb.). |
+| `ERR 503 …` | Telefon şu an bilgisayara bağlı değil. |
+
+## 4. Komutlar
+
+Komut adları büyük/küçük harf duyarsızdır. `[ ]` isteğe bağlı demektir.
+
+### Oturum
+| Komut | Açıklama | Örnek yanıt |
+|---|---|---|
+| `AUTH <anahtar>` | Kimlik doğrulama. Bağlantı başına bir kez, ilk iş. | `OK AUTHENTICATED` |
+| `PING` | Canlılık testi (AUTH gerekmez). | `OK PONG` |
+| `STATUS` | Durum. | `OK connected=1 state=CONNECTED host=MASAUSTU screen=1920x1080 layout=TR_Q typedelay=15 macros_running=0 version=1.1.0` |
+| `HELP` | Komut listesi. | `OK AUTH PING …` |
+| `QUIT` | Bağlantıyı kapat. | `OK BYE` |
+
+### Klavye
+| Komut | Açıklama |
+|---|---|
+| `KEY <birleşim> [basılı_ms]` | Bas ve bırak. Basılı süre varsayılan 40 ms (1–10000). Örn. `KEY ENTER`, `KEY CTRL+C`, `KEY ALT+F4`, `KEY WIN+R`, `KEY CTRL+SHIFT+ESC`. |
+| `DOWN <birleşim>` | Basılı tut (bırakılana kadar). Örn. oyunda yürümek: `DOWN W`. |
+| `UP <birleşim>` | `DOWN` ile basılanı bırak. |
+| `RELEASEALL` | Tüm tuşları ve fare tuşlarını bırak (acil durum). |
+| `TYPE <metin>` | Metni harf harf yazar. Satırın geri kalanının tamamı metindir (baştaki tek boşluk ayraçtır). `\n` Enter, `\t` Tab, `\\` ters eğik çizgi. Yanıt: yazılan karakter sayısı (`OK 11`). |
+| `TYPEDELAY [ms]` | `TYPE` için karakterler arası bekleme (0–1000, varsayılan 15). Argümansız: mevcut değeri döner. |
+
+**Birleşim sözdizimi:** değiştiriciler ve tek bir tuş `+` ile birleşir: `CTRL+SHIFT+T`. Yalnız değiştirici de olur: `KEY SHIFT`.
+
+**Değiştiriciler:** `CTRL` (`LCTRL`, `CONTROL`), `RCTRL`, `SHIFT` (`LSHIFT`), `RSHIFT`, `ALT` (`LALT`),
+`RALT` (`ALTGR`), `WIN` (`LWIN`, `GUI`, `META`, `CMD`, `SUPER`), `RWIN`.
+
+**Tuş adları** (fiziksel ABD klavye konumları):
+- Harfler `A`–`Z`, rakamlar `0`–`9`, `F1`–`F24`
+- `ENTER` (`RETURN`), `ESC` (`ESCAPE`), `BACKSPACE` (`BKSP`), `TAB`, `SPACE`, `CAPSLOCK`
+- `UP`, `DOWN`, `LEFT`, `RIGHT`, `HOME`, `END`, `PAGEUP` (`PGUP`), `PAGEDOWN` (`PGDN`), `INSERT` (`INS`), `DELETE` (`DEL`)
+- `PRINTSCREEN` (`PRTSC`), `SCROLLLOCK`, `PAUSE`, `MENU` (`APP`)
+- `MINUS`, `EQUAL`, `LBRACKET`, `RBRACKET`, `BACKSLASH`, `SEMICOLON`, `QUOTE`, `GRAVE`, `COMMA`, `PERIOD` (`DOT`), `SLASH`, `NONUSBACKSLASH`
+- Sayısal tuş takımı: `NUMLOCK`, `KP0`–`KP9` (`NUM0`–`NUM9`), `KPDOT`, `KPSLASH`, `KPSTAR`, `KPMINUS`, `KPPLUS`, `KPENTER`
+- Ham HID kodu: `0x04`–`0xE7` (ör. `0x2C` = boşluk)
+
+**Dikkat — klavye düzeni:** Tuş adları *fiziksel konum* belirtir. Bilgisayar Türkçe Q kullanıyorsa
+`KEY QUOTE` "i", `KEY LBRACKET` "ğ" yazar. Belirli bir **karakteri** yazmak için `TYPE` kullan; o, uygulamadaki
+"Bilgisayarın klavye düzeni" ayarına (Türkçe Q veya ABD) göre doğru tuşu seçer. `KEY` içinde tek bir harf/sembol
+(`KEY CTRL+c`, `KEY ?`) da bu ayara göre çözülür.
+
+**Türkçe Q düzeninde `TYPE` ile yazılabilenler:** tüm Türkçe harfler (ç ğ ı i İ ö ş ü, büyük/küçük), rakamlar,
+`! ' ^ + % & / ( ) = ? * - _ , ; . : < > " é` ve AltGr ile `@ € £ # $ ½ { [ ] } \ | ~ \``.
+ABD düzeninde: standart ASCII. Diğer karakterler `ERR 422` döner.
+
+### Fare
+Koordinatlar **piksel** cinsindendir: sol üst `(0,0)`, sağ alt `(genişlik-1, yükseklik-1)`. Genişlik/yükseklik
+uygulamadaki ekran ayarından gelir (veya `SCREEN` komutuyla ayarlanır). İçeride 0–32767 aralığına çevrilir:
+`hid_x = round(x × 32767 / (genişlik-1))`.
+
+| Komut | Açıklama |
+|---|---|
+| `SCREEN [genişlik yükseklik]` | Ekran çözünürlüğünü ayarla/oku. Örn. `SCREEN 2560 1440` → `OK 2560 1440`. |
+| `MOVE <x> <y>` | İmleci mutlak piksel konumuna götür. |
+| `MOVEN <nx> <ny>` | Ham mutlak konum, 0–32767 (çözünürlükten bağımsız). |
+| `MOVEREL <dx> <dy>` | Göreli hareket (fare sayımı). Oyunlarda kamera çevirmek için. Windows'taki "işaretçi hassasiyetini artır" ayarı mesafeyi değiştirir. |
+| `CLICK [tuş] [x y]` | Tıkla; x y verilirse önce oraya gider. Tuş: `LEFT` (varsayılan), `RIGHT`, `MIDDLE`, `BACK`, `FORWARD`. Örn. `CLICK 640 360`, `CLICK RIGHT 100 200`. |
+| `DCLICK [tuş] [x y]` | Çift tıklama. |
+| `MDOWN [tuş]` / `MUP [tuş]` | Fare tuşunu basılı tut / bırak (elle sürükleme için). |
+| `DRAG [tuş] <x1> <y1> <x2> <y2> [ms]` | Sürükle-bırak; varsayılan süre 300 ms. |
+| `SCROLL <n>` | Dikey tekerlek; pozitif yukarı, negatif aşağı (bir adım ≈ bir çentik). |
+| `HSCROLL <n>` | Yatay kaydırma; pozitif sağa. |
+
+Notlar:
+- Mutlak konumlandırma (MOVE/CLICK x y/DRAG) **tek monitörde** güvenilirdir. Çoklu monitörde Windows mutlak
+  koordinatı ana ekrana ya da tüm masaüstüne eşleyebilir; önce `MOVE` ile deneyip doğrula.
+- Bazı oyunlar (ham fare girdisi kullananlar) mutlak konumu yok sayar; orada `MOVEREL` kullan.
+
+### Bekleme ve makrolar
+| Komut | Açıklama |
+|---|---|
+| `WAIT <ms>` | Bekle (0–60000). Yanıt bekleme bitince gelir. |
+| `MACRO LIST` | Kayıtlı makrolar: `OK Saldırı=stopped;Buff=running` |
+| `MACRO START <ad>` | Uygulamadaki makro satırını (adıyla, büyük/küçük harf duyarsız) kendi döngüsünde başlat. |
+| `MACRO STOP <ad>` | Durdur. |
+| `MACRO STOPALL` | Tüm makroları durdur. |
+
+## 5. Örnek oturumlar
+
+Sunucudan gelenler `<`, gönderilenler `>` ile:
+
+```
+< MACROBLUE 1.1.0 AUTH_REQUIRED
+> AUTH k7Qm2xPa9TzW
+< OK AUTHENTICATED
+> STATUS
+< OK connected=1 state=CONNECTED host=MASAUSTU screen=1920x1080 layout=TR_Q typedelay=15 macros_running=0 version=1.1.0
+> KEY WIN+R
+< OK
+> WAIT 400
+< OK
+> TYPE notepad\n
+< OK 8
+> WAIT 800
+< OK
+> TYPE Merhaba dünya! Şimdi saat 12:30.
+< OK 32
+> KEY CTRL+S
+< OK
+```
+
+Fare:
+```
+> SCREEN 1920 1080
+< OK 1920 1080
+> CLICK 960 540
+< OK
+> DRAG 100 100 600 400 500
+< OK
+> CLICK RIGHT 300 300
+< OK
+> SCROLL -5
+< OK
+```
+
+Oyunda basılı tutma:
+```
+> DOWN W
+< OK
+> WAIT 2000
+< OK
+> UP W
+< OK
+> MOVEREL 300 0
+< OK
+```
+
+## 6. İstemci örnekleri
+
+Python (TCP):
+```python
+import socket
+
+class MacroBlue:
+    def __init__(self, host, token, port=5577):
+        self.s = socket.create_connection((host, port), timeout=70)
+        self.f = self.s.makefile("rw", encoding="utf-8", newline="\n")
+        print(self.f.readline().strip())          # MACROBLUE x.y.z AUTH_REQUIRED
+        self.cmd(f"AUTH {token}")
+
+    def cmd(self, line):
+        self.f.write(line + "\n"); self.f.flush()
+        resp = self.f.readline().strip()
+        if not resp.startswith("OK"):
+            raise RuntimeError(f"{line!r} -> {resp}")
+        return resp[3:]
+
+mb = MacroBlue("192.168.1.50", "k7Qm2xPa9TzW")
+mb.cmd("CLICK 960 540")
+mb.cmd("TYPE Merhaba\\n")   # Python'da \\n → protokolde \n (Enter)
+```
+
+Komut satırı (hızlı deneme):
+```
+printf 'AUTH k7Qm2xPa9TzW\nKEY CTRL+ALT+DELETE\n' | nc 192.168.1.50 5577
+```
+
+## 7. Yapay zekâ için kurallar ve ipuçları
+
+1. Bağlanınca önce `AUTH`, sonra `STATUS` gönder. `connected=0` ise kullanıcıdan telefonu bağlamasını iste.
+2. Her komutun yanıtını oku; `ERR` gelirse dur ve nedenini değerlendir, körlemesine tekrar etme.
+3. Pencere açılması, sayfa yüklenmesi gibi işlerden sonra `WAIT` koy (genellikle 300–1500 ms).
+4. `DOWN` ile bastığın her tuşu `UP` ile bırak. Bir şey ters giderse `RELEASEALL` gönder.
+5. Metin için `TYPE`, kısayol için `KEY` kullan. Türkçe karakterler için `TYPE` şarttır.
+6. Koordinatları tahmin etme; ekran görüntüsünden ölç ve `SCREEN` değerinin gerçek çözünürlükle aynı olduğundan emin ol.
+   Windows ölçeklendirmesi (%125, %150) koordinatı etkilemez; fiziksel piksel çözünürlüğünü kullan.
+7. Uzun işlerde bağlantıyı açık tut; her komut için yeniden bağlanma gerekmez.
+
+## 8. Güvenlik
+
+- Sunucular varsayılan olarak **kapalıdır**; kullanıcı ayarlardan açar.
+- Her bağlantı geçerli **erişim anahtarı** olmadan `PING`/`QUIT` dışında hiçbir komut çalıştıramaz.
+  Anahtar ayarlardan **Yenile** ile değiştirilebilir; eski anahtar geçersiz olur.
+- TCP yalnızca yerel ağ adreslerini kabul eder. Bağlantı şifresizdir; güvenmediğiniz ağlarda (ortak Wi-Fi) açmayın.
+- Bu protokol bilgisayarda kullanıcının yapabildiği her şeyi yapabilir. Anahtarı yalnızca güvendiğiniz programlara verin.

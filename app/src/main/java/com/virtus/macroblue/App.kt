@@ -44,9 +44,19 @@ class Hub(context: Context) {
         }
         keyboard.selectedAddress = { store.state.value.settings.lastHost }
         keyboard.onHostDisconnected = { engine.stopAll() }
+        if (store.state.value.settings.token.isEmpty()) store.updateSettings { it.copy(token = newToken()) }
         keyboard.autoConnectAddress = {
             store.state.value.settings.let { if (it.autoReconnect) it.lastHost else null }
         }
+    }
+
+    /** Ayarlara göre komut sunucularını (TCP / Bluetooth seri) açar ya da kapatır. */
+    fun applyServers(context: Context, enabled: Boolean) {
+        commands.stopAll()
+        if (!enabled) return
+        val s = store.state.value.settings
+        if (s.tcpServer) commands.register(com.virtus.macroblue.remote.TcpCommandServer(s.tcpPort))
+        if (s.btServer && keyboard.hasPermission()) commands.register(com.virtus.macroblue.remote.BtCommandServer(context.applicationContext))
     }
 
     val layout: HostLayout
@@ -61,4 +71,11 @@ class Hub(context: Context) {
         val ids = s.rows.filter { it.enabled && it.steps.isNotEmpty() }.map { it.id }
         return engine.startAll(ids, s.settings.startDelaySec)
     }
+}
+
+/** 12 karakterlik rastgele erişim anahtarı (karışmayan harf ve rakamlar). */
+fun newToken(): String {
+    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+    val rnd = java.security.SecureRandom()
+    return (1..12).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
 }

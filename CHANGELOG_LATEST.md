@@ -1,7 +1,8 @@
-## MaCRoBLue 1.0.1
+## MaCRoBLue 1.1.0
 
-Bağlantı düzeltmeleri.
+Fare desteği ve komut sunucusu.
 
-- Uygulama artık sizin seçmediğiniz eşleşmiş bir Bluetooth cihaza kendiliğinden bağlanmıyor; otomatik bağlanma yalnız son seçtiğiniz bilgisayara yapılıyor.
-- Seçilmemiş bir cihazdan gelen bağlantı reddediliyor ("Yeni eşleştir"e bastıktan sonraki 3 dakika hariç).
-- Bağlanır bağlanmaz kopup "hazır, bağlantı yok" durumuna düşme hatası giderildi; kopma olursa ne yapılacağı ekranda yazıyor.
+- Telefon artık bilgisayara klavye + fare olarak bağlanır: koordinata gitme, sol/sağ/orta tıklama, çift tıklama, sürükle-bırak, tekerlek ve oyunlar için göreli hareket.
+- **Önemli:** Fareyi kullanmak için bilgisayarda telefonu Bluetooth listesinden kaldırıp uygulamadaki "Yeni eşleştir" ile yeniden eşleştirin.
+- Komut sunucusu: yerel ağdan (TCP, varsayılan port 5577) veya Bluetooth seri bağlantıdan gelen komutlarla tuş basma, metin yazma, fare kullanma ve makro başlatma/durdurma. Ayarlar → Komut sunucusu; erişim anahtarı gerekir, varsayılan olarak kapalıdır.
+- Başka bir programın veya yapay zekânın kullanması için protokol talimatı: docs/AI_KOMUT_PROTOKOLU.md

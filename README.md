@@ -17,3 +17,7 @@ Android telefonu bilgisayara **gerçek bir Bluetooth klavye** olarak bağlayan m
 
 ## Gereksinimler
 Android 9 veya üzeri, Bluetooth klavye (HID Device) profilini destekleyen bir telefon (Pixel cihazlar destekler).
+
+## Komut protokolü
+
+Başka bir programdan veya yapay zekâdan TCP / Bluetooth seri bağlantıyla tuş ve fare komutu göndermek için: [docs/AI_KOMUT_PROTOKOLU.md](docs/AI_KOMUT_PROTOKOLU.md)

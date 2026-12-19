@@ -40,6 +40,18 @@ data class AppSettings(
     val lastHost: String? = null,
     val startDelaySec: Int = 3,
     val autoUpdateCheck: Boolean = true,
+    /** Komut sunucusu (TCP, yerel ağ). */
+    val tcpServer: Boolean = false,
+    val tcpPort: Int = 5577,
+    /** Komut sunucusu (Bluetooth seri / RFCOMM). */
+    val btServer: Boolean = false,
+    /** Komutlar için erişim anahtarı; boşsa ilk açılışta üretilir. */
+    val token: String = "",
+    /** Bilgisayar ekran çözünürlüğü (MOVE piksel koordinatları için). */
+    val screenW: Int = 1920,
+    val screenH: Int = 1080,
+    /** TYPE komutunda karakterler arası bekleme (ms). */
+    val typeDelayMs: Int = 15,
 )
 
 @Serializable

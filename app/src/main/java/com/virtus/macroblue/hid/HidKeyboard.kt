@@ -101,8 +101,8 @@ class HidKeyboard(private val context: Context) {
     private fun register() {
         val h = hid ?: return
         val sdp = BluetoothHidDeviceAppSdpSettings(
-            "MaCRoBLue Klavye", "MaCRoBLue Bluetooth Keyboard", "ViRTuS",
-            BluetoothHidDevice.SUBCLASS1_KEYBOARD, Descriptor.KEYBOARD,
+            "MaCRoBLue Klavye", "MaCRoBLue Bluetooth Keyboard + Mouse", "ViRTuS",
+            BluetoothHidDevice.SUBCLASS1_COMBO, Descriptor.COMBO,
         )
         val ok = try { h.registerApp(sdp, null, null, executor, callback) } catch (e: SecurityException) { false }
         if (!ok) setState(HidState.ERROR, "Klavye profili kaydedilemedi. Başka bir uygulama Bluetooth klavye olarak çalışıyor olabilir; Bluetooth'u kapatıp açmayı deneyin.")
@@ -182,10 +182,82 @@ class HidKeyboard(private val context: Context) {
     /** Tüm tuşları bırakır (acil durdurma, bağlantı kopması). */
     fun releaseAll() = synchronized(lock) {
         keyCounts.clear(); modCounts.fill(0)
+        if (mouseButtons != 0) { mouseButtons = 0; sendRel(0, 0, 0, 0); sendAbs(0) }
         sendLocked()
     }
 
-    private fun clearKeys() = synchronized(lock) { keyCounts.clear(); modCounts.fill(0) }
+    private fun clearKeys() = synchronized(lock) { keyCounts.clear(); modCounts.fill(0); mouseButtons = 0 }
+
+    // ---- Fare ----
+
+    enum class Pointer { REL, ABS }
+
+    /** Basılı fare tuşları (bit 0 sol, 1 sağ, 2 orta, 3 geri, 4 ileri). */
+    private var mouseButtons = 0
+    /** Tuş durumunun gönderildiği işaretçi: son hareket edilen aygıt. */
+    private var pointer = Pointer.REL
+    private var absX = 16383
+    private var absY = 16383
+
+    /** Göreli hareket (+ tekerlek / yatay kaydırma). Büyük değerler parçalara bölünür. */
+    fun mouseMove(dx: Int, dy: Int, wheel: Int = 0, pan: Int = 0): Boolean = synchronized(lock) {
+        switchPointer(Pointer.REL)
+        var x = dx; var y = dy; var w = wheel; var p = pan
+        var ok = true
+        do {
+            val cx = x.coerceIn(-127, 127); val cy = y.coerceIn(-127, 127)
+            val cw = w.coerceIn(-127, 127); val cp = p.coerceIn(-127, 127)
+            ok = sendRel(cx, cy, cw, cp) && ok
+            x -= cx; y -= cy; w -= cw; p -= cp
+        } while (x != 0 || y != 0 || w != 0 || p != 0)
+        ok
+    }
+
+    /** Mutlak konum: 0..32767 aralığı tüm ekranı kaplar. */
+    fun mouseAbs(x: Int, y: Int, wheel: Int = 0): Boolean = synchronized(lock) {
+        switchPointer(Pointer.ABS)
+        absX = x.coerceIn(0, 32767); absY = y.coerceIn(0, 32767)
+        sendAbs(wheel)
+    }
+
+    fun mouseButton(mask: Int, down: Boolean): Boolean = synchronized(lock) {
+        mouseButtons = if (down) mouseButtons or mask else mouseButtons and mask.inv()
+        if (pointer == Pointer.ABS) sendAbs(0) else sendRel(0, 0, 0, 0)
+    }
+
+    fun mouseReleaseAll(): Boolean = synchronized(lock) {
+        mouseButtons = 0
+        sendRel(0, 0, 0, 0) and sendAbs(0)
+    }
+
+    /** İşaretçi değişirken basılı tuşları yeni aygıta taşı (sürükleme bozulmasın). */
+    private fun switchPointer(to: Pointer) {
+        if (pointer == to) return
+        val held = mouseButtons
+        if (held != 0) { mouseButtons = 0; if (pointer == Pointer.ABS) sendAbs(0) else sendRel(0, 0, 0, 0); mouseButtons = held }
+        pointer = to
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun sendRel(dx: Int, dy: Int, wheel: Int, pan: Int): Boolean {
+        val h = hid ?: return false
+        val d = host ?: return false
+        val b = if (pointer == Pointer.REL) mouseButtons else 0
+        val r = byteArrayOf(b.toByte(), dx.toByte(), dy.toByte(), wheel.toByte(), pan.toByte())
+        return try { h.sendReport(d, Descriptor.MOUSE_ID, r) } catch (e: Exception) { Log.w(TAG, "rel", e); false }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun sendAbs(wheel: Int): Boolean {
+        val h = hid ?: return false
+        val d = host ?: return false
+        val b = if (pointer == Pointer.ABS) mouseButtons else 0
+        val r = byteArrayOf(
+            b.toByte(), (absX and 0xFF).toByte(), (absX shr 8).toByte(),
+            (absY and 0xFF).toByte(), (absY shr 8).toByte(), wheel.coerceIn(-127, 127).toByte(),
+        )
+        return try { h.sendReport(d, Descriptor.ABS_ID, r) } catch (e: Exception) { Log.w(TAG, "abs", e); false }
+    }
 
     private fun currentReport(): ByteArray {
         val r = ByteArray(8)
@@ -277,8 +349,11 @@ class HidKeyboard(private val context: Context) {
             val h = hid ?: return
             try {
                 if (type == BluetoothHidDevice.REPORT_TYPE_INPUT) {
-                    val report = synchronized(lock) { currentReport() }
-                    h.replyReport(device, type, Descriptor.REPORT_ID.toByte(), report)
+                    when (id.toInt()) {
+                        Descriptor.MOUSE_ID -> h.replyReport(device, type, id, ByteArray(5))
+                        Descriptor.ABS_ID -> h.replyReport(device, type, id, ByteArray(6))
+                        else -> h.replyReport(device, type, Descriptor.REPORT_ID.toByte(), synchronized(lock) { currentReport() })
+                    }
                 } else {
                     h.reportError(device, BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ)
                 }
@@ -311,6 +386,8 @@ class HidKeyboard(private val context: Context) {
 
 private object Descriptor {
     const val REPORT_ID = 1
+    const val MOUSE_ID = 2
+    const val ABS_ID = 3
 
     private fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
 
@@ -324,4 +401,26 @@ private object Descriptor {
         0x95, 0x06, 0x75, 0x08, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x05, 0x07, 0x19, 0x00, 0x2A, 0xFF, 0x00, 0x81, 0x00,
         0xC0,
     )
+
+    /** Göreli fare: 5 tuş, X/Y/tekerlek ±127, yatay kaydırma (AC Pan). Report ID 2. */
+    private val MOUSE: ByteArray = b(
+        0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x85, MOUSE_ID, 0x09, 0x01, 0xA1, 0x00,
+        0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01, 0x95, 0x05, 0x75, 0x01, 0x81, 0x02,
+        0x95, 0x01, 0x75, 0x03, 0x81, 0x01,
+        0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06,
+        0x05, 0x0C, 0x0A, 0x38, 0x02, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06,
+        0xC0, 0xC0,
+    )
+
+    /** Mutlak işaretçi (tablet gibi): X/Y 0..32767, 5 tuş, tekerlek. Report ID 3. */
+    private val ABS: ByteArray = b(
+        0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x85, ABS_ID, 0x09, 0x01, 0xA1, 0x00,
+        0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01, 0x95, 0x05, 0x75, 0x01, 0x81, 0x02,
+        0x95, 0x01, 0x75, 0x03, 0x81, 0x01,
+        0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x15, 0x00, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
+        0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06,
+        0xC0, 0xC0,
+    )
+
+    val COMBO: ByteArray = KEYBOARD + MOUSE + ABS
 }
