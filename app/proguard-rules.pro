@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.virtus.macroblue.**$$serializer { *; }
+-keepclassmembers class com.virtus.macroblue.** { *** Companion; }
+-keepclasseswithmembers class com.virtus.macroblue.** { kotlinx.serialization.KSerializer serializer(...); }
