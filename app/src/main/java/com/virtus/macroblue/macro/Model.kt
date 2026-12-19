@@ -41,10 +41,10 @@ data class AppSettings(
     val startDelaySec: Int = 3,
     val autoUpdateCheck: Boolean = true,
     /** Komut sunucusu (TCP, yerel ağ). */
-    val tcpServer: Boolean = false,
+    val tcpServer: Boolean = true,
     val tcpPort: Int = 5577,
     /** Komut sunucusu (Bluetooth seri / RFCOMM). */
-    val btServer: Boolean = false,
+    val btServer: Boolean = true,
     /** Komutlar için erişim anahtarı; boşsa ilk açılışta üretilir. */
     val token: String = "",
     /** Bilgisayar ekran çözünürlüğü (MOVE piksel koordinatları için). */

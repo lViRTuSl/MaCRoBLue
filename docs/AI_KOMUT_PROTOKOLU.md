@@ -21,10 +21,8 @@ girdisi olarak iletir.
    listesinden telefonu kaldırıp uygulamadaki **"Yeni eşleştir"** ile tekrar eşleştirin. Aksi hâlde bilgisayar
    fareyi tanımaz (klavye çalışır, fare çalışmaz).
 3. Ayarlar → **Komut sunucusu**:
-   - **TCP sunucusu** açılır. Ekranda `192.168.x.y:5577` gibi adres görünür.
-   - İstenirse **Bluetooth seri sunucu (SPP)** açılır.
+   - **TCP sunucusu** ve **Bluetooth seri sunucu (SPP)** varsayılan olarak açıktır. Ekranda `192.168.x.y:5577` gibi adres görünür.
    - **Ekran genişliği / yüksekliği** bilgisayarın ekran çözünürlüğüne ayarlanır (ör. 1920 × 1080).
-   - **Erişim anahtarı** kopyalanıp komut gönderecek programa verilir.
 
 ## 2. Bağlantı
 
@@ -41,7 +39,7 @@ girdisi olarak iletir.
 
 ### Biçim
 - Metin, **UTF-8**, her komut bir satır, satır sonu `\n` (`\r\n` de olur).
-- Bağlanınca sunucu tek satır karşılama gönderir: `MACROBLUE <sürüm> AUTH_REQUIRED`
+- Bağlanınca sunucu tek satır karşılama gönderir: `MACROBLUE <sürüm> READY`. Giriş/anahtar yoktur; komutlar hemen çalışır.
 - Her komuta **tam bir satır** yanıt gelir. Komutlar sırayla, bir öncekinin bitmesi beklenerek çalışır.
   Yanıtı almadan yeni komut gönderebilirsin; sıraya girer.
 - İsteğe bağlı etiket: satırı `#etiket ` ile başlatırsan yanıt da aynı etiketle başlar
@@ -54,7 +52,6 @@ girdisi olarak iletir.
 |---|---|
 | `OK` veya `OK <veri>` | Komut uygulandı. |
 | `ERR 400 …` | Sözdizimi hatası: eksik/yanlış argüman, aralık dışı sayı, bilinmeyen komut. |
-| `ERR 401 …` | Önce `AUTH <anahtar>` gerekli ya da anahtar yanlış. |
 | `ERR 403 …` | Yerel ağ dışından bağlantı ya da istemci sınırı (bağlantı kapanır). |
 | `ERR 404 …` | Bilinmeyen tuş adı ya da makro adı. |
 | `ERR 413 …` | Satır 64 KB'dan uzun. |
@@ -69,10 +66,9 @@ Komut adları büyük/küçük harf duyarsızdır. `[ ]` isteğe bağlı demekti
 ### Oturum
 | Komut | Açıklama | Örnek yanıt |
 |---|---|---|
-| `AUTH <anahtar>` | Kimlik doğrulama. Bağlantı başına bir kez, ilk iş. | `OK AUTHENTICATED` |
-| `PING` | Canlılık testi (AUTH gerekmez). | `OK PONG` |
-| `STATUS` | Durum. | `OK connected=1 state=CONNECTED host=MASAUSTU screen=1920x1080 layout=TR_Q typedelay=15 macros_running=0 version=1.1.0` |
-| `HELP` | Komut listesi. | `OK AUTH PING …` |
+| `PING` | Canlılık testi. | `OK PONG` |
+| `STATUS` | Durum. | `OK connected=1 state=CONNECTED host=MASAUSTU screen=1920x1080 layout=TR_Q typedelay=15 macros_running=0 version=1.1.1` |
+| `HELP` | Komut listesi. | `OK PING STATUS …` |
 | `QUIT` | Bağlantıyı kapat. | `OK BYE` |
 
 ### Klavye
@@ -145,11 +141,9 @@ Notlar:
 Sunucudan gelenler `<`, gönderilenler `>` ile:
 
 ```
-< MACROBLUE 1.1.0 AUTH_REQUIRED
-> AUTH k7Qm2xPa9TzW
-< OK AUTHENTICATED
+< MACROBLUE 1.1.1 READY
 > STATUS
-< OK connected=1 state=CONNECTED host=MASAUSTU screen=1920x1080 layout=TR_Q typedelay=15 macros_running=0 version=1.1.0
+< OK connected=1 state=CONNECTED host=MASAUSTU screen=1920x1080 layout=TR_Q typedelay=15 macros_running=0 version=1.1.1
 > KEY WIN+R
 < OK
 > WAIT 400
@@ -197,11 +191,10 @@ Python (TCP):
 import socket
 
 class MacroBlue:
-    def __init__(self, host, token, port=5577):
+    def __init__(self, host, port=5577):
         self.s = socket.create_connection((host, port), timeout=70)
         self.f = self.s.makefile("rw", encoding="utf-8", newline="\n")
-        print(self.f.readline().strip())          # MACROBLUE x.y.z AUTH_REQUIRED
-        self.cmd(f"AUTH {token}")
+        print(self.f.readline().strip())          # MACROBLUE x.y.z READY
 
     def cmd(self, line):
         self.f.write(line + "\n"); self.f.flush()
@@ -210,19 +203,19 @@ class MacroBlue:
             raise RuntimeError(f"{line!r} -> {resp}")
         return resp[3:]
 
-mb = MacroBlue("192.168.1.50", "k7Qm2xPa9TzW")
+mb = MacroBlue("192.168.1.50")
 mb.cmd("CLICK 960 540")
 mb.cmd("TYPE Merhaba\\n")   # Python'da \\n → protokolde \n (Enter)
 ```
 
 Komut satırı (hızlı deneme):
 ```
-printf 'AUTH k7Qm2xPa9TzW\nKEY CTRL+ALT+DELETE\n' | nc 192.168.1.50 5577
+printf 'KEY WIN+D\n' | nc 192.168.1.50 5577
 ```
 
 ## 7. Yapay zekâ için kurallar ve ipuçları
 
-1. Bağlanınca önce `AUTH`, sonra `STATUS` gönder. `connected=0` ise kullanıcıdan telefonu bağlamasını iste.
+1. Bağlanınca önce `STATUS` gönder. `connected=0` ise kullanıcıdan telefonu bağlamasını iste.
 2. Her komutun yanıtını oku; `ERR` gelirse dur ve nedenini değerlendir, körlemesine tekrar etme.
 3. Pencere açılması, sayfa yüklenmesi gibi işlerden sonra `WAIT` koy (genellikle 300–1500 ms).
 4. `DOWN` ile bastığın her tuşu `UP` ile bırak. Bir şey ters giderse `RELEASEALL` gönder.
@@ -231,10 +224,8 @@ printf 'AUTH k7Qm2xPa9TzW\nKEY CTRL+ALT+DELETE\n' | nc 192.168.1.50 5577
    Windows ölçeklendirmesi (%125, %150) koordinatı etkilemez; fiziksel piksel çözünürlüğünü kullan.
 7. Uzun işlerde bağlantıyı açık tut; her komut için yeniden bağlanma gerekmez.
 
-## 8. Güvenlik
+## 8. Notlar
 
-- Sunucular varsayılan olarak **kapalıdır**; kullanıcı ayarlardan açar.
-- Her bağlantı geçerli **erişim anahtarı** olmadan `PING`/`QUIT` dışında hiçbir komut çalıştıramaz.
-  Anahtar ayarlardan **Yenile** ile değiştirilebilir; eski anahtar geçersiz olur.
-- TCP yalnızca yerel ağ adreslerini kabul eder. Bağlantı şifresizdir; güvenmediğiniz ağlarda (ortak Wi-Fi) açmayın.
-- Bu protokol bilgisayarda kullanıcının yapabildiği her şeyi yapabilir. Anahtarı yalnızca güvendiğiniz programlara verin.
+- Giriş, anahtar ya da şifreleme yoktur; telefonla bilgisayarın aynı kapalı ağda olduğu varsayılır.
+- TCP sunucusu yalnızca yerel ağ adreslerinden gelen bağlantıları kabul eder.
+- Sunucular ayarlardan kapatılabilir.

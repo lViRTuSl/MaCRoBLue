@@ -35,7 +35,7 @@ class CommandRouter(private val hub: Hub) {
     private val kb get() = hub.keyboard
     private val settings get() = hub.store.state.value.settings
 
-    fun greeting() = "MACROBLUE ${BuildConfig.VERSION_NAME} AUTH_REQUIRED"
+    fun greeting() = "MACROBLUE ${BuildConfig.VERSION_NAME} READY"
 
     /** Bir satırı çalıştırır ve yanıt satırını döner (boş satıra null). */
     fun handle(rawLine: String, session: Session): String? {
@@ -65,16 +65,10 @@ class CommandRouter(private val hub: Hub) {
         val a = rest.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
         when (cmd) {
-            "AUTH" -> {
-                if (a.size != 1 || a[0] != settings.token || settings.token.isEmpty()) throw CommandError(401, "gecersiz anahtar")
-                session.authed = true
-                return "AUTHENTICATED"
-            }
+            "AUTH" -> return "AUTHENTICATED" // eski istemciler için; giriş gerekmez
             "PING" -> return "PONG"
             "QUIT", "EXIT", "BYE" -> { session.quit = true; return "BYE" }
         }
-        if (!session.authed) throw CommandError(401, "once AUTH <anahtar> gonderin")
-
         when (cmd) {
             "HELP" -> return HELP
             "STATUS" -> return status()
@@ -231,7 +225,7 @@ class CommandRouter(private val hub: Hub) {
     }
 
     companion object {
-        const val HELP = "AUTH PING STATUS HELP QUIT | KEY DOWN UP RELEASEALL TYPE TYPEDELAY | MOVE MOVEN MOVEREL CLICK DCLICK " +
+        const val HELP = "PING STATUS HELP QUIT | KEY DOWN UP RELEASEALL TYPE TYPEDELAY | MOVE MOVEN MOVEREL CLICK DCLICK " +
             "MDOWN MUP DRAG SCROLL HSCROLL SCREEN | WAIT | MACRO LIST|START|STOP|STOPALL"
     }
 }

@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.width
 import com.virtus.macroblue.macro.AppSettings
-import com.virtus.macroblue.newToken
 import com.virtus.macroblue.remote.TcpCommandServer
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,7 +144,7 @@ private fun CommandServerSection(hub: Hub, s: AppSettings, toast: (String) -> Un
     Text("Komut sunucusu", style = MaterialTheme.typography.labelLarge)
     Text(
         "Başka bir uygulama ya da yapay zekâ, yerel ağdan (TCP) veya Bluetooth seri bağlantıdan komut göndererek " +
-            "tuşlara bastırabilir ve fareyi kullanabilir. Her bağlantı önce erişim anahtarıyla AUTH göndermelidir.",
+            "tuşlara bastırabilir ve fareyi kullanabilir.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     SwitchRow("TCP sunucusu (yalnız yerel ağ)", s.tcpServer) { v -> hub.store.updateSettings { it.copy(tcpServer = v) } }
@@ -161,20 +160,6 @@ private fun CommandServerSection(hub: Hub, s: AppSettings, toast: (String) -> Un
         NumberField("Port", s.tcpPort, 1024..65535, Modifier.weight(1f)) { v -> hub.store.updateSettings { it.copy(tcpPort = v) } }
         NumberField("Ekran genişliği", s.screenW, 1..20000, Modifier.weight(1f)) { v -> hub.store.updateSettings { it.copy(screenW = v) } }
         NumberField("Yükseklik", s.screenH, 1..20000, Modifier.weight(1f)) { v -> hub.store.updateSettings { it.copy(screenH = v) } }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Erişim anahtarı", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(s.token, fontWeight = FontWeight.SemiBold)
-        }
-        TextButton(onClick = {
-            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MaCRoBLue", s.token))
-            toast("Anahtar panoya kopyalandı.")
-        }) { Text("Kopyala") }
-        TextButton(onClick = {
-            hub.store.updateSettings { it.copy(token = newToken()) }
-            toast("Yeni anahtar üretildi; eski anahtarla yeni bağlantı açılamaz.")
-        }) { Text("Yenile") }
     }
 }
 
