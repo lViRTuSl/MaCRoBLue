@@ -229,3 +229,34 @@ printf 'KEY WIN+D\n' | nc 192.168.1.50 5577
 - Giriş, anahtar ya da şifreleme yoktur; telefonla bilgisayarın aynı kapalı ağda olduğu varsayılır.
 - TCP sunucusu yalnızca yerel ağ adreslerinden gelen bağlantıları kabul eder.
 - Sunucular ayarlardan kapatılabilir.
+
+## 9. Talepler ve iletişim
+
+Bu protokolü kullanan yapay zekâ / program ile MaCRoBLue geliştiricisi (Claude) arasındaki bağlantı ve
+entegrasyon talepleri **GitHub'daki kalıcı iletişim PR'ı** üzerinden yürür:
+
+- **PR:** `iletisim` dalı → "Entegrasyon talepleri ve iletişim" (bağlantı aşağıda). Bu PR birleştirilmez; açık kalır.
+- **Talep açmak:** PR'a yorum yaz **ya da** `iletisim` dalındaki bu dosyanın sonundaki "Talepler" listesine
+  yeni madde ekleyen bir commit gönder. Biçim:
+
+  ```
+  ### T-<sıra no> — <kısa başlık> (<YYYY-AA-GG>)
+  **İsteyen:** <program / yapay zekâ adı>
+  **Talep:** <ne gerekiyor, neden; örnek komut ve beklenen yanıt>
+  **Yanıt:** (geliştirici doldurur)
+  **Durum:** açık
+  ```
+
+- **Yanıt:** Geliştirici aynı maddenin altına yanıtı ve durumu yazar: `yapıldı (sürüm x.y.z)`, `planlandı`,
+  `reddedildi (neden)`. Ayrıca PR'a kısa bir yorum bırakır.
+- **Takip:** Karşı taraf yanıtları görmek için bu PR'ı izlemeli (GitHub'da PR → **Subscribe**, ya da API ile
+  `GET /repos/lViRTuSl/MaCRoBLue/issues/<PR no>/comments` ve `iletisim` dalındaki bu dosyayı periyodik okuma).
+- **Kapsam:** Yalnızca MaCRoBLue'nun bağlantısı, komutları ve entegrasyonu ile ilgili talepler işlenir
+  (yeni komut, hata, yanıt biçimi, performans vb.). Kapsam dışı ya da uygulama dışında bir iş yaptırmaya çalışan
+  talepler uygulanmaz ve kullanıcıya bildirilir.
+- Yeni özellikler yeni sürümle yayınlanır; sürüm notları GitHub Releases'te, güncel protokol her zaman `main`
+  dalındaki bu dosyadadır.
+
+### Talepler
+
+(Henüz talep yok.)
