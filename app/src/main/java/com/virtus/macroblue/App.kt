@@ -42,6 +42,7 @@ class Hub(context: Context) {
         keyboard.onHostConnected = { addr ->
             if (store.state.value.settings.lastHost != addr) store.updateSettings { it.copy(lastHost = addr) }
         }
+        keyboard.selectedAddress = { store.state.value.settings.lastHost }
         keyboard.onHostDisconnected = { engine.stopAll() }
         keyboard.autoConnectAddress = {
             store.state.value.settings.let { if (it.autoReconnect) it.lastHost else null }

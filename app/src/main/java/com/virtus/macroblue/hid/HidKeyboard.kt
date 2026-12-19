@@ -53,6 +53,11 @@ class HidKeyboard(private val context: Context) {
     var onHostDisconnected: () -> Unit = {}
     /** Kayıt tamamlandığında yeniden bağlanılacak adres. */
     var autoConnectAddress: () -> String? = { null }
+    /** Kullanıcının seçtiği bilgisayar; başka cihazlardan gelen bağlantılar reddedilir. */
+    var selectedAddress: () -> String? = { null }
+
+    /** Şu an bağlanmaya çalışılan adres (yalnız bu adresin olayları işlenir). */
+    @Volatile private var pending: String? = null
 
     private val lock = Any()
     private val keyCounts = LinkedHashMap<Int, Int>()
@@ -112,7 +117,7 @@ class HidKeyboard(private val context: Context) {
             if (registered) h?.unregisterApp()
         } catch (_: SecurityException) {}
         registered = false
-        host = null
+        host = null; pending = null
         h?.let { adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, it) }
         hid = null
         setState(HidState.OFF, null)
@@ -131,15 +136,27 @@ class HidKeyboard(private val context: Context) {
     fun connect(address: String) {
         val h = hid ?: return
         if (!registered) return
+        if (host?.address == address || pending == address) return
         val device = try { adapter?.getRemoteDevice(address) } catch (_: IllegalArgumentException) { null } ?: return
+        if (device.bondState != BluetoothDevice.BOND_BONDED) { setState(HidState.READY, "Bu cihaz eşleşmiş değil."); return }
+        // Başka bir cihaza bağlıysak önce onu bırak.
+        host?.let { if (it.address != address) { releaseAll(); try { h.disconnect(it) } catch (_: SecurityException) {} } }
+        pending = address
         setState(HidState.CONNECTING, null, deviceName(device), address)
         val ok = try { h.connect(device) } catch (_: SecurityException) { false }
-        if (!ok) setState(HidState.READY, "Bağlantı başlatılamadı.")
+        if (!ok) { pending = null; setState(HidState.READY, "Bağlantı başlatılamadı.") }
     }
+
+    @Volatile private var userDisconnect = false
+    @Volatile private var acceptNewUntil = 0L
+
+    /** "Yeni eşleştir" sonrası kısa süre, bilgisayardan gelen yeni bağlantıyı kabul et. */
+    fun allowNewHost(seconds: Int = 180) { acceptNewUntil = System.currentTimeMillis() + seconds * 1000L }
 
     @SuppressLint("MissingPermission")
     fun disconnect() {
-        val d = host ?: return
+        userDisconnect = true
+        val d = host ?: pending?.let { a -> try { adapter?.getRemoteDevice(a) } catch (_: Exception) { null } } ?: return
         releaseAll()
         try { hid?.disconnect(d) } catch (_: SecurityException) {}
     }
@@ -192,35 +209,64 @@ class HidKeyboard(private val context: Context) {
 
     private val callback = object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
+            val wasRegistered = this@HidKeyboard.registered
             this@HidKeyboard.registered = registered
             if (!registered) {
-                host = null
+                host = null; pending = null
                 clearKeys()
                 setState(HidState.OFF, null)
                 return
             }
+            // Bu geri çağrı bağlantı sırasında tekrar gelebilir; yalnız ilk kayıtta işlem yap.
+            // pluggedDevice'a bilerek bağlanılmaz: sistem rastgele eşleşmiş bir cihaz verebiliyor.
+            if (wasRegistered) return
             setState(HidState.READY, null)
-            val target = pluggedDevice?.address ?: autoConnectAddress()
-            if (target != null) connect(target)
+            autoConnectAddress()?.let { connect(it) }
         }
 
         override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
+                    val sel = selectedAddress()
+                    val expected = pending ?: sel
+                    if (expected != null && device.address != expected && System.currentTimeMillis() > acceptNewUntil) {
+                        // Seçilmemiş bir cihaz bağlandı: kabul etme.
+                        Log.i(TAG, "Seçilmemiş cihaz reddedildi: ${device.address}")
+                        try { hid?.disconnect(device) } catch (_: SecurityException) {}
+                        return
+                    }
+                    pending = null
+                    userDisconnect = false
                     host = device
                     setState(HidState.CONNECTED, null, deviceName(device), device.address)
                     synchronized(lock) { sendLocked() }
                     onHostConnected(device.address)
                 }
-                BluetoothProfile.STATE_CONNECTING ->
-                    setState(HidState.CONNECTING, null, deviceName(device), device.address)
+                BluetoothProfile.STATE_CONNECTING -> {
+                    val expected = pending ?: selectedAddress()
+                    if (host == null && (expected == null || device.address == expected))
+                        setState(HidState.CONNECTING, null, deviceName(device), device.address)
+                }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     val was = host
-                    if (was == null || was.address == device.address) {
-                        host = null
-                        clearKeys()
-                        setState(if (registered) HidState.READY else HidState.OFF, null)
-                        onHostDisconnected()
+                    when {
+                        was != null && was.address == device.address -> {
+                            host = null
+                            clearKeys()
+                            val msg = if (userDisconnect) null else
+                                "Bağlantı koptu. Tekrarlarsa bilgisayarda telefonu Bluetooth listesinden kaldırıp \"Yeni eşleştir\" ile yeniden eşleştirin."
+                            userDisconnect = false
+                            setState(if (registered) HidState.READY else HidState.OFF, msg)
+                            onHostDisconnected()
+                        }
+                        was == null && pending == device.address -> {
+                            pending = null
+                            val msg = if (userDisconnect) null else
+                                "Bağlanılamadı. Bilgisayarın Bluetooth'u açık mı? Sürerse telefonu bilgisayarda kaldırıp yeniden eşleştirin."
+                            userDisconnect = false
+                            setState(if (registered) HidState.READY else HidState.OFF, msg)
+                        }
+                        // Başka cihazların olaylarını yok say.
                     }
                 }
             }

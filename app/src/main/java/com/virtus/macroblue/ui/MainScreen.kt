@@ -228,6 +228,7 @@ private fun ConnectionCard(hub: Hub, activity: MainActivity, status: HidStatus) 
                             }
                         }
                         OutlinedButton(onClick = {
+                            hub.keyboard.allowNewHost()
                             runCatching {
                                 ctx.startActivity(
                                     Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
@@ -243,7 +244,8 @@ private fun ConnectionCard(hub: Hub, activity: MainActivity, status: HidStatus) 
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "Yeni eşleştirme: \"Yeni eşleştir\"e basın, sonra bilgisayarda Bluetooth ayarlarından " +
-                        "\"Cihaz ekle\" ile telefonunuzu seçin. Windows onu klavye olarak tanır.",
+                        "\"Cihaz ekle\" ile telefonunuzu seçin. Windows onu klavye olarak tanır. " +
+                        "Telefon bu bilgisayarla daha önce eşleştiyse önce bilgisayardan kaldırın.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
