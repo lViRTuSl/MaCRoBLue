@@ -1,0 +1,61 @@
+name: ESP32 firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ['esp32/**', '.github/workflows/esp32.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('esp32/platformio.ini') }}
+      - name: Araçlar
+        run: pip install platformio esptool
+      - name: Derle
+        run: |
+          V="1.0.${GITHUB_RUN_NUMBER}"
+          echo "FW_VERSION=$V" >> "$GITHUB_ENV"
+          PLATFORMIO_BUILD_FLAGS="-DFW_VERSION=\\\"$V\\\"" pio run -d esp32
+      - name: Tek dosya (0x0) birleştir
+        run: |
+          B=esp32/.pio/build/esp32dev
+          APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
+          mkdir -p site
+          python -m esptool --chip esp32 merge_bin -o site/macroblue-esp32.bin --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$APP0" 0x10000 $B/firmware.bin
+          sed "s/__VERSION__/${FW_VERSION}/" esp32/web/index.html > site/index.html
+          cat > site/manifest.json <<JSON
+          {
+            "name": "MaCRoBLue ESP32",
+            "version": "${FW_VERSION}",
+            "new_install_prompt_erase": true,
+            "builds": [
+              { "chipFamily": "ESP32", "parts": [ { "path": "macroblue-esp32.bin", "offset": 0 } ] }
+            ]
+          }
+          JSON
+          touch site/.nojekyll
+          ls -la site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macroblue-esp32-${{ env.FW_VERSION }}
+          path: site/macroblue-esp32.bin
+      - name: Yükleme sayfasını yayınla (gh-pages)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+          force_orphan: true
