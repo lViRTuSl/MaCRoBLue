@@ -25,6 +25,7 @@ struct Settings {
   int screenW = 1920, screenH = 1080;
   bool layoutTR = true;
   int typeDelay = 15;
+  uint8_t absMode = 0;  // 0 = kalem (digitizer), 1 = mutlak fare
 } cfg;
 Preferences prefs;
 
@@ -37,6 +38,7 @@ void loadSettings() {
   cfg.screenH = prefs.getInt("sh", 1080);
   cfg.layoutTR = prefs.getBool("tr", true);
   cfg.typeDelay = prefs.getInt("td", 15);
+  cfg.absMode = prefs.getUChar("am", 0);
   prefs.end();
 }
 
@@ -49,6 +51,7 @@ void saveSettings() {
   prefs.putInt("sh", cfg.screenH);
   prefs.putBool("tr", cfg.layoutTR);
   prefs.putInt("td", cfg.typeDelay);
+  prefs.putUChar("am", cfg.absMode);
   prefs.end();
 }
 
@@ -76,15 +79,28 @@ static const uint8_t REPORT_MAP[] = {
   0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x15, 0x00, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
   0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06,
   0xC0, 0xC0,
+  // Kalem (digitizer, harici tablet gibi), Report ID 4: tip, barrel, eraser, in-range, X, Y, basınç
+  0x05, 0x0D, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x04, 0x09, 0x20, 0xA1, 0x00,
+  0x09, 0x42, 0x09, 0x44, 0x09, 0x45, 0x09, 0x32, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x04, 0x81, 0x02,
+  0x95, 0x04, 0x81, 0x03,
+  0x05, 0x01, 0x55, 0x0E, 0x65, 0x11, 0x15, 0x00, 0x26, 0xFF, 0x7F, 0x35, 0x00,
+  0x46, 0xB8, 0x0B, 0x09, 0x30, 0x75, 0x10, 0x95, 0x01, 0x81, 0x02,   // X, fiziksel 30,00 cm
+  0x46, 0x9A, 0x06, 0x09, 0x31, 0x81, 0x02,                         // Y, fiziksel 16,90 cm
+  0x55, 0x00, 0x65, 0x00, 0x45, 0x00,
+  0x05, 0x0D, 0x09, 0x30, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02,
+  0xC0, 0xC0,
 };
 
 NimBLEServer *bleServer;
 NimBLEHIDDevice *hid;
-NimBLECharacteristic *inKb, *inRel, *inAbs, *outKb;
+NimBLECharacteristic *inKb, *inRel, *inAbs, *inPen, *outKb;
 volatile bool bleConnected = false;
 
 class ServerCb : public NimBLEServerCallbacks {
-  void onConnect(NimBLEServer *s) override { bleConnected = true; }
+  void onConnect(NimBLEServer *s) override { bleConnected = true; Serial.println("Bilgisayar baglandi (BLE)."); }
+  void onAuthenticationComplete(ble_gap_conn_desc *desc) override {
+    Serial.println(desc->sec_state.encrypted ? "BLE eslesme tamam (sifreli)." : "BLE eslesme basarisiz.");
+  }
   void onDisconnect(NimBLEServer *s) override {
     bleConnected = false;
     NimBLEDevice::startAdvertising();
@@ -101,6 +117,7 @@ void bleSetup() {
   inKb = hid->inputReport(1);
   inRel = hid->inputReport(2);
   inAbs = hid->inputReport(3);
+  inPen = hid->inputReport(4);
   outKb = hid->outputReport(1);
   hid->manufacturer()->setValue(std::string("ViRTuS"));
   hid->pnp(0x02, 0xE502, 0xA111, 0x0210);
@@ -150,6 +167,16 @@ bool sendAbs(int wheel) {
   return true;
 }
 
+/** Kalem raporu: bit0 uç, bit3 menzilde. */
+bool sendPen(bool inRange, bool tip, uint16_t x, uint16_t y) {
+  if (!bleConnected) return false;
+  uint8_t bits = (tip ? 0x01 : 0) | (inRange ? 0x08 : 0);
+  uint8_t r[6] = {bits, (uint8_t)(x & 0xFF), (uint8_t)(x >> 8), (uint8_t)(y & 0xFF), (uint8_t)(y >> 8), (uint8_t)(tip ? 128 : 0)};
+  inPen->setValue(r, 6);
+  inPen->notify();
+  return true;
+}
+
 bool press(uint8_t usage, uint8_t mods) {
   if (usage && keyCount[usage] < 255) keyCount[usage]++;
   for (int b = 0; b < 8; b++) if ((mods >> b) & 1) modCount[b]++;
@@ -182,11 +209,26 @@ bool mouseMove(int dx, int dy, int wheel = 0, int pan = 0) {
   return ok;
 }
 
+/** İmleci mutlak konuma götürür. Kalem kipinde kalem o noktada havada gezinir, sonra menzilden çıkar;
+ *  imleç orada kalır ve tıklamalar göreli fare tuşlarıyla yapılır. */
 bool mouseAbs(int x, int y) {
-  switchPointer(true);
   absX = constrain(x, 0, 32767);
   absY = constrain(y, 0, 32767);
-  return sendAbs(0);
+  if (cfg.absMode == 1) { switchPointer(true); return sendAbs(0); }
+  switchPointer(false);
+  bool ok = sendPen(true, false, absX, absY);
+  delay(12);
+  ok = sendPen(true, false, absX, absY) && ok;
+  delay(12);
+  return sendPen(false, false, absX, absY) && ok;
+}
+
+/** Sürükleme sırasında kalemi menzilde tutarak hareket ettirir. */
+bool penHover(int x, int y) {
+  absX = constrain(x, 0, 32767);
+  absY = constrain(y, 0, 32767);
+  if (cfg.absMode == 1) { switchPointer(true); return sendAbs(0); }
+  return sendPen(true, false, absX, absY);
 }
 
 bool mouseButton(uint8_t mask, bool down) {
@@ -201,6 +243,7 @@ void releaseAll() {
   mouseButtons = 0;
   sendRel(0, 0, 0, 0);
   sendAbs(0);
+  sendPen(false, false, absX, absY);
 }
 
 // ---------------- Tuş adları ve karakterler ----------------
@@ -414,7 +457,7 @@ String unescape(const String &s) {
 String statusLine() {
   String s = "connected=" + String(bleConnected ? 1 : 0) + " state=" + (bleConnected ? "CONNECTED" : "READY") +
              " host=- screen=" + String(cfg.screenW) + "x" + String(cfg.screenH) +
-             " layout=" + (cfg.layoutTR ? "TR_Q" : "US") + " typedelay=" + String(cfg.typeDelay) +
+             " layout=" + (cfg.layoutTR ? "TR_Q" : "US") + " typedelay=" + String(cfg.typeDelay) + " absmode=" + (cfg.absMode ? "MOUSE" : "PEN") +
              " macros_running=0 version=" FW_VERSION " device=esp32 ip=" +
              (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("-"));
   return s;
@@ -433,7 +476,7 @@ String exec(String line, Ctx &ctx) {
   if (cmd == "AUTH") return "AUTHENTICATED";
   if (cmd == "PING") return "PONG";
   if (cmd == "QUIT" || cmd == "EXIT" || cmd == "BYE") { ctx.quit = true; return "BYE"; }
-  if (cmd == "HELP") return "PING STATUS HELP QUIT | KEY DOWN UP RELEASEALL TYPE TYPEDELAY LAYOUT | MOVE MOVEN MOVEREL CLICK DCLICK MDOWN MUP DRAG SCROLL HSCROLL SCREEN | WAIT";
+  if (cmd == "HELP") return "PING STATUS HELP QUIT | KEY DOWN UP RELEASEALL TYPE TYPEDELAY LAYOUT | ABSMODE MOVE MOVEN MOVEREL CLICK DCLICK MDOWN MUP DRAG SCROLL HSCROLL SCREEN | WAIT";
   if (cmd == "STATUS") return statusLine();
   if (cmd == "SCREEN") {
     if (a.empty()) return String(cfg.screenW) + " " + String(cfg.screenH);
@@ -456,6 +499,16 @@ String exec(String line, Ctx &ctx) {
       saveSettings();
     }
     return cfg.layoutTR ? "TR_Q" : "US";
+  }
+  if (cmd == "ABSMODE") {
+    if (!a.empty()) {
+      String u = a[0]; u.toUpperCase();
+      if (u == "PEN") cfg.absMode = 0;
+      else if (u == "MOUSE") cfg.absMode = 1;
+      else FAIL(400, "ABSMODE PEN|MOUSE");
+      saveSettings();
+    }
+    return cfg.absMode ? "MOUSE" : "PEN";
   }
   if (cmd == "WAIT" || cmd == "SLEEP") {
     if (!argInt(a, 0, 0, 60000, v1, ctx)) return String();
@@ -548,10 +601,11 @@ String exec(String line, Ctx &ctx) {
     SEND(mouseButton(btn, true)); delay(30);
     long steps = constrain(v5 / 15, 1, 1000);
     for (long k = 1; k <= steps; k++) {
-      SEND(mouseAbs(v1 + (v3 - v1) * k / steps, v2 + (v4 - v2) * k / steps));
+      SEND(penHover(v1 + (v3 - v1) * k / steps, v2 + (v4 - v2) * k / steps));
       delay(max(1L, v5 / steps));
     }
     SEND(mouseButton(btn, false));
+    if (cfg.absMode == 0) sendPen(false, false, absX, absY);
     return String();
   }
   if (cmd == "SCROLL" || cmd == "WHEEL") {
@@ -663,7 +717,13 @@ void wifiLoop() {
       MDNS.addService("macroblue", "tcp", cfg.port);
     }
     Serial.println("Wi-Fi bagli: " + WiFi.localIP().toString() + ":" + String(cfg.port) + " (" HOSTNAME ".local)");
-    if (apMode) { dns.stop(); WiFi.softAPdisconnect(true); WiFi.mode(WIFI_STA); apMode = false; }
+  }
+  if (up && apMode) {
+    dns.stop();
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_STA);
+    apMode = false;
+    Serial.println("Kurulum agi kapatildi.");
   }
   if (!up && mdnsStarted) { MDNS.end(); mdnsStarted = false; }
   if (!up && !apMode && millis() - wifiStart > 30000) startAP();

@@ -250,6 +250,10 @@ olarak bağlanır; komutları Wi-Fi'dan (TCP) ve USB seriden alır.
 - **Farklar:** Kayıtlı makro yok (`MACRO START` → `ERR 404`, `MACRO LIST` boş döner). Ek komut: `LAYOUT [TR_Q|US]`
   bilgisayarın klavye düzenini ayarlar/okur. `STATUS` ayrıca `device=esp32 ip=<adres>` döner.
 - Açılışta her şey kendiliğinden başlar; Bluetooth koparsa kart yeniden reklam yapar, Wi-Fi koparsa yeniden bağlanır.
+- **Mutlak konum (MOVE/CLICK x y/DRAG):** Windows BLE üzerinden mutlak fareyi her zaman uygulamadığı için varsayılan
+  kip **kalem**dir (`ABSMODE PEN`): kart, harici çizim tableti gibi kalemi o noktada havada gezdirip imleci oraya koyar,
+  tıklamalar fare tuşlarıyla yapılır. `ABSMODE MOUSE` eski mutlak fare kipine döner. `STATUS` içinde `absmode=` yazar.
+- Firmware güncellendikten sonra rapor tanımı değiştiyse Windows'ta `MaCRoBLue`'yu Bluetooth listesinden kaldırıp yeniden ekleyin.
 
 ## 9. Talepler ve iletişim
 
