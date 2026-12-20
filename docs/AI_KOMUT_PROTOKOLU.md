@@ -269,6 +269,13 @@ olarak bağlanır; komutları Wi-Fi'dan (TCP) ve USB seriden alır.
   bağlantıları keepalive ile ~45 sn'de kapanır, 4 yer doluysa en uzun süredir sessiz bağlantı bırakılır; ana döngü takılırsa
   ya da bellek azalırsa kart kendini yeniden başlatır. `STATUS` ayrıca `uptime= heap= minheap= rssi= wifidrops= reset=` döner;
   aynı bilgiler `http://macroblue.local/` sayfasında yazar. IP kısıtı yoktur.
+- **Tuş zamanlaması ve takılı tuş koruması (1.0.7+):** ESP32'de `KEY` varsayılan 60 ms basılı tutar (en az 30 ms);
+  `TYPE` her karakteri 35 ms basılı tutar, araya `TYPEDELAY` kadar (varsayılan 30, en az 25 ms) bekler. Bluetooth tamponu
+  doluysa rapor kaybolmaz, kısa aralıklarla yeniden denenir; "bırak" raporu 60/250/1000 ms sonra yinelenir. `DOWN` ile basılı
+  tutulan tuşlar 30 sn hiç komut gelmezse, komut gönderen TCP bağlantısı koparsa, `LISTEN ... OFF` ile ya da Bluetooth
+  düşünce bırakılır. Uzun süre basılı tutmak için 30 sn içinde bir komut (ör. `PING`) gönderin. `STATUS` ayrıca
+  `notifyfail= notifyretry=` döner. Komutlar sırayla işlenir ve her komutun yanıtı tuş gerçekten gönderildikten sonra gelir;
+  istemci bir sonraki komutu yanıtı aldıktan sonra göndermelidir.
 - Firmware güncellendikten sonra rapor tanımı değiştiyse Windows'ta `MaCRoBLue`'yu Bluetooth listesinden kaldırıp yeniden ekleyin.
 
 ## 9. Talepler ve iletişim

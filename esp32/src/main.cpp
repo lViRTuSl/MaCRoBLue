@@ -11,6 +11,7 @@
 #include <vector>
 #include <esp_timer.h>
 #include <esp_wifi.h>
+#include <esp_coexist.h>
 #include <lwip/sockets.h>
 
 #ifndef FW_VERSION
@@ -98,7 +99,7 @@ struct Settings {
   uint16_t port = 5577;
   int screenW = 1920, screenH = 1080;
   bool layoutTR = true;
-  int typeDelay = 15;
+  int typeDelay = 30;
   uint8_t absMode = 0;  // 0 = kalem (digitizer), 1 = mutlak fare
   bool usbCmd = true;   // USB (COM) seri porttan gelen komutları dinle
   bool wifiCmd = true;  // Wi-Fi (TCP) portundan gelen komutları dinle (Wi-Fi bağlantısı kapanmaz)
@@ -114,7 +115,7 @@ void loadSettings() {
   cfg.screenW = prefs.getInt("sw", 1920);
   cfg.screenH = prefs.getInt("sh", 1080);
   cfg.layoutTR = prefs.getBool("tr", true);
-  cfg.typeDelay = prefs.getInt("td", 15);
+  cfg.typeDelay = prefs.getInt("td2", 30);
   cfg.absMode = prefs.getUChar("am", 0);
   cfg.usbCmd = prefs.getBool("usb", true);
   cfg.wifiCmd = prefs.getBool("wcmd", true);
@@ -130,7 +131,7 @@ void saveSettings() {
   prefs.putInt("sw", cfg.screenW);
   prefs.putInt("sh", cfg.screenH);
   prefs.putBool("tr", cfg.layoutTR);
-  prefs.putInt("td", cfg.typeDelay);
+  prefs.putInt("td2", cfg.typeDelay);
   prefs.putUChar("am", cfg.absMode);
   prefs.putBool("usb", cfg.usbCmd);
   prefs.putBool("wcmd", cfg.wifiCmd);
@@ -178,6 +179,9 @@ NimBLEServer *bleServer;
 NimBLEHIDDevice *hid;
 NimBLECharacteristic *inKb, *inRel, *inAbs, *inPen, *outKb;
 volatile bool bleConnected = false;
+volatile uint16_t connH = 0xFFFF;              // bağlı bilgisayarın bağlantı tutamacı
+uint32_t notifyFails = 0, notifyRetries = 0;   // gönderilemeyen / yeniden denenen raporlar
+unsigned long lastCmdMs = 0;                   // son komutun zamanı (takılı tuş korumasında)
 
 volatile uint32_t bleDrops = 0;
 
@@ -189,6 +193,7 @@ class ServerCb : public NimBLEServerCallbacks {
     NimBLEDevice::stopAdvertising();
     // Wi-Fi ile radyoyu paylaşırken kopmaması için daha toleranslı bağlantı: 15-30 ms aralık, 6 sn zaman aşımı.
     s->updateConnParams(desc->conn_handle, 12, 24, 0, 600);
+    connH = desc->conn_handle;
     bleConnected = true;
   }
   void onAuthenticationComplete(ble_gap_conn_desc *desc) override {
@@ -268,6 +273,8 @@ void bleSetup() {
   adv->start();
 }
 
+void clearInputState();
+
 /** Bağlantı durumunu gerçek bağlantı sayısından tutar; kimse bağlı değilse reklamın açık olduğundan emin olur. */
 void bleWatch() {
   static unsigned long last = 0;
@@ -289,6 +296,7 @@ void bleWatch() {
     } else noSubSince = 0;
   } else {
     noSubSince = 0;
+    if (connH != 0xFFFF) { connH = 0xFFFF; clearInputState(); }  // bağlantı düştü: yeniden bağlanınca eski basılı tuş kalmasın
     if (!downSince) downSince = millis();
     NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
     if (!adv->isAdvertising()) { NimBLEDevice::startAdvertising(); logEv("Reklam yeniden baslatildi"); }
@@ -313,13 +321,40 @@ uint16_t absX = 16383, absY = 16383;
 /** Tuşlar her zaman Bluetooth ile gider. */
 bool outputReady() { return bleConnected; }
 
+/** Raporu bildirim olarak gönderir. Bluetooth gönderim tamponu doluysa (Wi-Fi ile radyo paylaşımında olur)
+ *  raporu sessizce kaybetmek yerine kısa aralıklarla yeniden dener. */
+bool notifyRaw(NimBLECharacteristic *c, const uint8_t *d, size_t n) {
+  c->setValue(d, n);
+  if (!bleConnected || connH == 0xFFFF) return false;
+  for (int i = 0; i < 40; i++) {
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(d, n);
+    if (om) {
+      int rc = ble_gattc_notify_custom(connH, c->getHandle(), om);  // om her durumda tüketilir
+      if (rc == 0) return true;
+      if (rc != BLE_HS_ENOMEM && rc != BLE_HS_EBUSY) break;
+    }
+    notifyRetries++;
+    delay(5);
+  }
+  notifyFails++;
+  return false;
+}
+
+bool kbEmptySent = true;          // son gönderilen klavye raporu boş muydu
+unsigned long kbEmptyAt = 0;      // boş rapor zamanı (tekrar gönderim için)
+uint8_t kbRefresh = 0;            // boş raporun kaç kez daha yineleneceği
+
 bool sendKb() {
   uint8_t r[8] = {0};
   for (int b = 0; b < 8; b++) if (modCount[b]) r[0] |= (1 << b);
   int n = 0;
   for (int u = 1; u < 256 && n < 6; u++) if (keyCount[u]) r[2 + n++] = (uint8_t)u;
-  bool ok = false;
-  if (bleConnected) { inKb->setValue(r, 8); inKb->notify(); ok = true; }
+  bool empty = r[0] == 0 && n == 0;
+  bool ok = notifyRaw(inKb, r, 8);
+  // Tüm tuşlar bırakıldıysa "bırak" raporunu kısa süre sonra birkaç kez yinele: biri kaybolsa bile
+  // Windows tuşu basılı sanıp otomatik tekrar (zzzz...) yapmaz.
+  if (empty) { kbEmptySent = true; kbEmptyAt = millis(); kbRefresh = 3; }
+  else { kbEmptySent = false; kbRefresh = 0; }
   return ok;
 }
 
@@ -327,7 +362,7 @@ bool sendRel(int dx, int dy, int wheel, int pan) {
   uint8_t r[5] = {(uint8_t)(pointerAbs ? 0 : mouseButtons), (uint8_t)(int8_t)dx, (uint8_t)(int8_t)dy,
                   (uint8_t)(int8_t)wheel, (uint8_t)(int8_t)pan};
   bool ok = false;
-  if (bleConnected) { inRel->setValue(r, 5); inRel->notify(); ok = true; }
+  ok = notifyRaw(inRel, r, 5);
   return ok;
 }
 
@@ -335,7 +370,7 @@ bool sendAbs(int wheel) {
   uint8_t r[6] = {(uint8_t)(pointerAbs ? mouseButtons : 0), (uint8_t)(absX & 0xFF), (uint8_t)(absX >> 8),
                   (uint8_t)(absY & 0xFF), (uint8_t)(absY >> 8), (uint8_t)(int8_t)wheel};
   bool ok = false;
-  if (bleConnected) { inAbs->setValue(r, 6); inAbs->notify(); ok = true; }
+  ok = notifyRaw(inAbs, r, 6);
   return ok;
 }
 
@@ -345,9 +380,7 @@ bool sendPen(bool inRange, bool tip, uint16_t x, uint16_t y) {
   if (bleConnected) {
     uint8_t bits = (tip ? 0x01 : 0) | (inRange ? 0x08 : 0);
     uint8_t r[6] = {bits, (uint8_t)(x & 0xFF), (uint8_t)(x >> 8), (uint8_t)(y & 0xFF), (uint8_t)(y >> 8), (uint8_t)(tip ? 128 : 0)};
-    inPen->setValue(r, 6);
-    inPen->notify();
-    ok = true;
+    ok = notifyRaw(inPen, r, 6);
   }
   return ok;
 }
@@ -409,6 +442,40 @@ bool penHover(int x, int y) {
 bool mouseButton(uint8_t mask, bool down) {
   mouseButtons = down ? (mouseButtons | mask) : (mouseButtons & ~mask);
   return pointerAbs ? sendAbs(0) : sendRel(0, 0, 0, 0);
+}
+
+/** Yalnız iç durumu sıfırlar (rapor göndermez). */
+void clearInputState() {
+  memset(keyCount, 0, sizeof(keyCount));
+  memset(modCount, 0, sizeof(modCount));
+  mouseButtons = 0;
+  kbRefresh = 0;
+}
+
+bool anyKeyHeld() {
+  for (int b = 0; b < 8; b++) if (modCount[b]) return true;
+  for (int u = 1; u < 256; u++) if (keyCount[u]) return true;
+  return false;
+}
+
+void releaseAll();
+
+/** Takılı tuş koruması: boş raporu 60/250/1000 ms sonra yineler; DOWN ile basılı tutulan tuş
+ *  30 sn boyunca hiç komut gelmezse kendiliğinden bırakılır. */
+void kbGuard() {
+  if (!bleConnected) return;
+  if (kbEmptySent && kbRefresh) {
+    static const uint16_t at[3] = {1000, 250, 60};
+    if (millis() - kbEmptyAt >= at[kbRefresh - 1]) {
+      uint8_t r[8] = {0};
+      notifyRaw(inKb, r, 8);
+      kbRefresh--;
+    }
+  }
+  if ((anyKeyHeld() || mouseButtons) && millis() - lastCmdMs > 30000) {
+    logEv("30 sn komut gelmedi, basili tuslar birakildi");
+    releaseAll();
+  }
 }
 
 void releaseAll() {
@@ -656,7 +723,7 @@ String statusLine() {
              " macros_running=0 version=" FW_VERSION " device=esp32 ip=" +
              (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("-")) +
              " uptime=" + uptimeStr() + " heap=" + String(ESP.getFreeHeap()) + " minheap=" + String(ESP.getMinFreeHeap()) +
-             " rssi=" + String(WiFi.RSSI()) + " wifidrops=" + String(wifiDrops) + " wifireason=" + String(lastDiscReason) + " bledrops=" + String(bleDrops) + " kbsub=" + String(inKb->getSubscribedCount()) +
+             " rssi=" + String(WiFi.RSSI()) + " wifidrops=" + String(wifiDrops) + " wifireason=" + String(lastDiscReason) + " bledrops=" + String(bleDrops) + " notifyfail=" + String(notifyFails) + " notifyretry=" + String(notifyRetries) + " kbsub=" + String(inKb->getSubscribedCount()) +
              " listen_usb=" + (cfg.usbCmd ? "on" : "off") + " listen_wifi=" + (cfg.wifiCmd ? "on" : "off") +
              " reset=" + resetReason();
   return s;
@@ -714,6 +781,7 @@ String exec(String line, Ctx &ctx) {
       String w = a[0], v = a[1]; w.toUpperCase(); v.toUpperCase();
       bool on = v == "ON" || v == "1";
       if (w == "USB") cfg.usbCmd = on; else if (w == "WIFI") cfg.wifiCmd = on; else FAIL(400, "LISTEN USB|WIFI ON|OFF");
+      if (!on) releaseAll();
       saveSettings();
     }
     return String("usb=") + (cfg.usbCmd ? "on" : "off") + " wifi=" + (cfg.wifiCmd ? "on" : "off");
@@ -737,9 +805,13 @@ String exec(String line, Ctx &ctx) {
     Stroke s;
     if (a.empty()) FAIL(400, "tus gerekli");
     if (!parseCombo(a[0], s)) FAIL(404, "bilinmeyen tus: " + a[0]);
-    long hold = 40;
+    long hold = 60;
     if (a.size() > 1 && !argInt(a, 1, 1, 10000, hold, ctx)) return String();
-    SEND(press(s.u, s.m)); pause(hold); SEND(release(s.u, s.m));
+    // Basma gönderilemese bile bırakma her zaman yapılır; yarıda kalan basış tuşu takılı bırakmaz.
+    bool ok = press(s.u, s.m);
+    pause(max(30L, hold));
+    ok = release(s.u, s.m) && ok;
+    SEND(ok);
     return String();
   }
   if (cmd == "DOWN" || cmd == "KEYDOWN" || cmd == "UP" || cmd == "KEYUP") {
@@ -760,13 +832,18 @@ String exec(String line, Ctx &ctx) {
       if (!charStroke(c, s)) FAIL(422, "bu duzende yazilamayan karakter");
       st.push_back(s);
     }
+    bool ok = true;
     for (auto &s : st) {
-      SEND(press(s.u, s.m));
-      delay(max(8, cfg.typeDelay / 2 + 4));
-      SEND(release(s.u, s.m));
-      if (cfg.typeDelay > 0) pause(cfg.typeDelay);
+      // Normal insan yazışı: tuş ~35 ms basılı, ardından TYPEDELAY kadar ara (en az 25 ms).
+      bool p = press(s.u, s.m);
+      pause(35);
+      bool r = release(s.u, s.m);  // basma gitmese bile bırakılır
+      ok = ok && p && r;
+      pause(max(25, cfg.typeDelay));
       feedWdt();
+      if (!ok) break;
     }
+    SEND(ok);
     return String(st.size());
   }
   if (cmd == "MOVE") {
@@ -841,7 +918,9 @@ String handleLine(String line, bool &quit) {
     if (line.length() == 0) return tag + "ERR 400 bos komut";
   }
   Ctx ctx;
+  lastCmdMs = millis();
   String r = exec(line, ctx);
+  lastCmdMs = millis();
   if (ctx.quit) quit = true;
   if (ctx.code) return tag + "ERR " + String(ctx.code) + " " + ctx.msg;
   return tag + (r.length() ? "OK " + r : String("OK"));
@@ -924,6 +1003,7 @@ void backHome() { web.sendHeader("Location", "/"); web.send(303); }
 
 void handleToggle() {
   String src = web.arg("src");
+  releaseAll();
   if (src == "usb") cfg.usbCmd = !cfg.usbCmd;
   else if (src == "wifi") cfg.wifiCmd = !cfg.wifiCmd;
   else if (src == "ap") cfg.autoAp = !cfg.autoAp;
@@ -1039,6 +1119,7 @@ void keepAlive(WiFiClient &c) {
 }
 
 void dropClient(int i) {
+  if (clients[i].connected()) releaseAll();  // komut gönderen koptu: basılı tuş kalmasın
   clients[i].stop();
   clients[i] = WiFiClient();
   clientBuf[i] = String();
@@ -1220,6 +1301,8 @@ void setup() {
   rtcMagic = 0;
   loadSettings();
   bleSetup();
+  // Wi-Fi ile Bluetooth aynı radyoyu paylaşır: tuş raporları gecikmesin diye Bluetooth öncelikli.
+  esp_coex_preference_set(ESP_COEX_PREFER_BT);
   wifiBegin();
   web.on("/", handleRoot);
   web.on("/save", HTTP_POST, handleSave);
@@ -1249,6 +1332,7 @@ void loop() {
   if (ESP.getFreeHeap() < 12000 || ESP.getMaxAllocHeap() < 4096) { restartWith("bellek"); }
   serialLoop();
   bleWatch();
+  kbGuard();
   wifiLoop();
   web.handleClient();
   tcpLoop();
