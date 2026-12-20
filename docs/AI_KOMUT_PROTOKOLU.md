@@ -253,6 +253,10 @@ olarak bağlanır; komutları Wi-Fi'dan (TCP) ve USB seriden alır.
 - **Mutlak konum (MOVE/CLICK x y/DRAG):** Windows BLE üzerinden mutlak fareyi her zaman uygulamadığı için varsayılan
   kip **kalem**dir (`ABSMODE PEN`): kart, harici çizim tableti gibi kalemi o noktada havada gezdirip imleci oraya koyar,
   tıklamalar fare tuşlarıyla yapılır. `ABSMODE MOUSE` eski mutlak fare kipine döner. `STATUS` içinde `absmode=` yazar.
+- **Kendini toparlama (1.0.3+):** Wi-Fi koparsa kart 10 sn'de bir yeniden bağlanır ve dinleyen soketi tazeler; ölü TCP
+  bağlantıları keepalive ile ~45 sn'de kapanır, 4 yer doluysa en uzun süredir sessiz bağlantı bırakılır; ana döngü takılırsa
+  ya da bellek azalırsa kart kendini yeniden başlatır. `STATUS` ayrıca `uptime= heap= minheap= rssi= wifidrops= reset=` döner;
+  aynı bilgiler `http://macroblue.local/` sayfasında yazar. IP kısıtı yoktur.
 - Firmware güncellendikten sonra rapor tanımı değiştiyse Windows'ta `MaCRoBLue`'yu Bluetooth listesinden kaldırıp yeniden ekleyin.
 
 ## 9. Talepler ve iletişim
