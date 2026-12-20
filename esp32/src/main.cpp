@@ -9,7 +9,7 @@
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
 #include <vector>
-#include <esp_task_wdt.h>
+#include <esp_timer.h>
 #include <lwip/sockets.h>
 
 #ifndef FW_VERSION
@@ -21,16 +21,24 @@
 #define AP_NAME "MaCRoBLue-Kurulum"
 
 // ---------------- Bekçi (watchdog) ----------------
-// Ana döngü takılırsa kart kendini yeniden başlatır (sessizce donup kalmaz).
-#define WDT_SECONDS 30
+// Ana döngü 90 sn'den uzun ilerlemezse kart kendini yeniden başlatır (sessizce donup kalmaz).
+// Ayrı bir zamanlayıcıdan denetlenir; uzun WAIT/TYPE komutları pause() ile bekçiyi besler.
+#define WDT_MS 90000UL
+volatile uint32_t loopTick = 0;
 uint32_t wifiDrops = 0;
 volatile uint8_t lastDiscReason = 0;
 
-/** delay() yerine: uzun beklemelerde watchdog'u besler. */
+inline void feedWdt() { loopTick = millis(); }
+
+void wdtCheck(void *) {
+  if (millis() - loopTick > WDT_MS) esp_restart();
+}
+
+/** delay() yerine: uzun beklemelerde bekçiyi besler. */
 void pause(unsigned long ms) {
   unsigned long end = millis() + ms;
   while ((long)(end - millis()) > 0) {
-    esp_task_wdt_reset();
+    feedWdt();
     unsigned long left = end - millis();
     delay(left > 50 ? 50 : left);
   }
@@ -597,7 +605,7 @@ String exec(String line, Ctx &ctx) {
       delay(max(8, cfg.typeDelay / 2 + 4));
       SEND(release(s.u, s.m));
       if (cfg.typeDelay > 0) pause(cfg.typeDelay);
-      esp_task_wdt_reset();
+      feedWdt();
     }
     return String(st.size());
   }
@@ -685,7 +693,9 @@ String greeting() { return "MACROBLUE " FW_VERSION " READY"; }
 WebServer web(80);
 DNSServer dns;
 bool apMode = false, mdnsStarted = false, everConnected = false;
-unsigned long wifiStart = 0, lastUp = 0, lastRetry = 0;
+unsigned long wifiStart = 0, lastUp = 0, lastRetry = 0, downSince = 0;
+bool wasUp = false;
+IPAddress lastIp;
 WiFiServer *tcp = nullptr;
 WiFiClient clients[4];
 String clientBuf[4];
@@ -761,15 +771,25 @@ void restartTcp();
 void wifiLoop() {
   bool up = WiFi.status() == WL_CONNECTED;
   if (up) lastUp = millis();
-  if (up && !mdnsStarted) {
-    if (everConnected) { wifiDrops++; restartTcp(); }
+  if (up && !wasUp) {
+    // Aynı IP ile geri gelindiyse dinleyen soket ve sağlam bağlantılar korunur; IP değiştiyse tazelenir.
+    if (everConnected) { wifiDrops++; if (WiFi.localIP() != lastIp) restartTcp(); }
+    lastIp = WiFi.localIP();
     everConnected = true;
+    Serial.println("Wi-Fi bagli: " + WiFi.localIP().toString() + ":" + String(cfg.port) + " (" HOSTNAME ".local)");
+  }
+  if (!up && wasUp) {
+    downSince = millis();
+    lastRetry = millis();
+    Serial.println("Wi-Fi koptu, neden " + String(lastDiscReason) + ". Yeniden baglaniliyor.");
+  }
+  wasUp = up;
+  if (up && !mdnsStarted) {
     mdnsStarted = MDNS.begin(HOSTNAME);
     if (mdnsStarted) {
       MDNS.addService("http", "tcp", 80);
       MDNS.addService("macroblue", "tcp", cfg.port);
     }
-    Serial.println("Wi-Fi bagli: " + WiFi.localIP().toString() + ":" + String(cfg.port) + " (" HOSTNAME ".local)");
   }
   if (up && apMode) {
     dns.stop();
@@ -778,12 +798,10 @@ void wifiLoop() {
     apMode = false;
     Serial.println("Kurulum agi kapatildi.");
   }
-  if (!up && mdnsStarted) {
-    MDNS.end(); mdnsStarted = false;
-    Serial.println("Wi-Fi koptu, neden " + String(lastDiscReason) + ". Yeniden baglaniliyor.");
-  }
-  // Kendiliğinden yeniden bağlanma her zaman tutmuyor: 10 sn'de bir elle yeniden dene.
-  if (!up && cfg.ssid.length() && millis() - lastRetry > 10000) {
+  if (!up && mdnsStarted) { MDNS.end(); mdnsStarted = false; }
+  // Kendiliğinden yeniden bağlanma her zaman tutmuyor: 10 sn bekledikten sonra 15 sn'de bir elle yeniden dene.
+  // Bu yalnız Wi-Fi zaten kopukken çalışır; sağlam bağlantıyı asla kesmez.
+  if (!up && cfg.ssid.length() && millis() - lastRetry > 15000) {
     lastRetry = millis();
     WiFi.disconnect(false, false);
     WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
@@ -827,13 +845,15 @@ void tcpLoop() {
     for (int i = 0; i < 4; i++) if (!clients[i] || !clients[i].connected()) { slot = i; break; }
     if (slot < 0) {  // yer yoksa en uzun süredir sessiz olanı bırak
       slot = 0;
-      for (int i = 1; i < 4; i++) if (clientSeen[i] < clientSeen[slot]) slot = i;
+      for (int i = 1; i < 4; i++) if (millis() - clientSeen[i] > millis() - clientSeen[slot]) slot = i;
     }
     dropClient(slot);
     clients[slot] = nc;
     clientSeen[slot] = millis();
     clients[slot].setNoDelay(true);
+    clients[slot].setTimeout(3);
     keepAlive(clients[slot]);
+    clientBuf[slot].reserve(128);
     clients[slot].print(greeting() + "\n");
   }
   for (int i = 0; i < 4; i++) {
@@ -849,7 +869,7 @@ void tcpLoop() {
         clientBuf[i] = "";
         if (r.length()) c.print(r + "\n");
         if (quit) { dropClient(i); break; }
-        esp_task_wdt_reset();
+        feedWdt();
       } else if (ch != '\r') {
         if (clientBuf[i].length() < 4096) clientBuf[i] += ch;
       }
@@ -985,17 +1005,21 @@ void setup() {
   });
   web.begin();
   restartTcp();
-  esp_task_wdt_init(WDT_SECONDS, true);
-  esp_task_wdt_add(NULL);
+  feedWdt();
+  esp_timer_create_args_t ta = {};
+  ta.callback = wdtCheck;
+  ta.name = "mbwdt";
+  esp_timer_handle_t th;
+  if (esp_timer_create(&ta, &th) == ESP_OK) esp_timer_start_periodic(th, 5000000ULL);
   Serial.println();
   Serial.println(greeting());
   Serial.println("Son yeniden baslama nedeni: " + resetReason());
 }
 
 void loop() {
-  esp_task_wdt_reset();
+  feedWdt();
   // Bellek tükenirse sessizce kilitlenmek yerine yeniden başla.
-  if (ESP.getFreeHeap() < 12000) { Serial.println("Bellek azaldi, yeniden baslatiliyor."); delay(100); ESP.restart(); }
+  if (ESP.getFreeHeap() < 12000 || ESP.getMaxAllocHeap() < 4096) { Serial.println("Bellek azaldi, yeniden baslatiliyor."); delay(100); ESP.restart(); }
   serialLoop();
   wifiLoop();
   web.handleClient();
