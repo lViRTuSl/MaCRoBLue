@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaCRoBLue ESP32 — Tarayıcıdan yükle</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;line-height:1.5}
+  ol li{margin-bottom:8px} code{background:#eef;padding:1px 4px;border-radius:4px}
+  .v{color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<h1>MaCRoBLue ESP32</h1>
+<p>ESP32 DevKit V1'i bilgisayara Bluetooth klavye + fare olarak bağlar; Wi-Fi'dan (TCP <code>5577</code>) ve USB seriden
+gelen komutları uygular. <span class="v">Sürüm: 1.0.7</span></p>
+<ol>
+  <li>ESP32'yi USB kabloyla bu bilgisayara takın. Chrome ya da Edge kullanın.</li>
+  <li>Aşağıdaki düğmeye basın, listeden ESP32'nin portunu seçin, <b>Yükle</b>'ye basın.
+      (Port görünmüyorsa CP210x/CH340 USB sürücüsünü kurun; gerekirse yükleme başlarken kart üzerindeki <b>BOOT</b> tuşuna basılı tutun.)</li>
+  <li>Yükleme bitince sayfa Wi-Fi adını ve şifresini sorar; girin. Cihazın adresi gösterilir.</li>
+  <li>Bilgisayarda Bluetooth ayarlarından <b>Cihaz ekle → Bluetooth → MaCRoBLue</b>'yu seçin.</li>
+</ol>
+<esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+<h3>Sonra</h3>
+<ul>
+  <li>Ayarlar ve durum: <code>http://macroblue.local</code> (ya da yüklemeden sonra gösterilen IP adresi).</li>
+  <li>Wi-Fi bulunamazsa ESP32 <b>MaCRoBLue-Kurulum</b> adlı bir ağ açar; telefonla bağlanıp <code>http://192.168.4.1</code>'den Wi-Fi'ı girin.</li>
+  <li>Komut protokolü: <a href="https://github.com/lViRTuSl/MaCRoBLue/blob/main/docs/AI_KOMUT_PROTOKOLU.md">AI_KOMUT_PROTOKOLU.md</a></li>
+</ul>
+</body>
+</html>

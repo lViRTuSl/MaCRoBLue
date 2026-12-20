@@ -1,0 +1,8 @@
+{
+  "name": "MaCRoBLue ESP32",
+  "version": "1.0.7",
+  "new_install_prompt_erase": true,
+  "builds": [
+    { "chipFamily": "ESP32", "parts": [ { "path": "macroblue-esp32.bin", "offset": 0 } ] }
+  ]
+}
