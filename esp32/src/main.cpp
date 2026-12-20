@@ -10,6 +10,7 @@
 #include <NimBLEHIDDevice.h>
 #include <vector>
 #include <esp_timer.h>
+#include <esp_wifi.h>
 #include <lwip/sockets.h>
 
 #ifndef FW_VERSION
@@ -30,8 +31,20 @@ volatile uint8_t lastDiscReason = 0;
 
 inline void feedWdt() { loopTick = millis(); }
 
+// Yazılımla yeniden başlarken nedeni RTC belleğine yazılır; açılışta okunup gösterilir.
+RTC_NOINIT_ATTR uint32_t rtcMagic;
+RTC_NOINIT_ATTR char rtcCause[24];
+String bootCause;
+
+void restartWith(const char *cause) {
+  strncpy(rtcCause, cause, sizeof(rtcCause) - 1);
+  rtcCause[sizeof(rtcCause) - 1] = 0;
+  rtcMagic = 0x4D42u;
+  esp_restart();
+}
+
 void wdtCheck(void *) {
-  if (millis() - loopTick > WDT_MS) esp_restart();
+  if (millis() - loopTick > WDT_MS) restartWith("bekci");
 }
 
 /** delay() yerine: uzun beklemelerde bekçiyi besler. */
@@ -122,14 +135,26 @@ NimBLEHIDDevice *hid;
 NimBLECharacteristic *inKb, *inRel, *inAbs, *inPen, *outKb;
 volatile bool bleConnected = false;
 
+volatile uint32_t bleDrops = 0;
+
 class ServerCb : public NimBLEServerCallbacks {
-  void onConnect(NimBLEServer *s) override { bleConnected = true; Serial.println("Bilgisayar baglandi (BLE)."); }
+  // Yalnız tek bilgisayar bağlı kalır: bağlanınca reklam durur, ikinci bir cihaz bağlanırsa düşürülür.
+  // (Önceden başka bir cihazın bağlanıp kopması, bilgisayar hâlâ bağlıyken durumu "bağlı değil" yapıyordu.)
+  void onConnect(NimBLEServer *s, ble_gap_conn_desc *desc) override {
+    if (s->getConnectedCount() > 1) { s->disconnect(desc->conn_handle); return; }
+    NimBLEDevice::stopAdvertising();
+    // Wi-Fi ile radyoyu paylaşırken kopmaması için daha toleranslı bağlantı: 15-30 ms aralık, 6 sn zaman aşımı.
+    s->updateConnParams(desc->conn_handle, 12, 24, 0, 600);
+    bleConnected = true;
+    Serial.println("Bilgisayar baglandi (BLE).");
+  }
   void onAuthenticationComplete(ble_gap_conn_desc *desc) override {
     Serial.println(desc->sec_state.encrypted ? "BLE eslesme tamam (sifreli)." : "BLE eslesme basarisiz.");
   }
   void onDisconnect(NimBLEServer *s) override {
-    bleConnected = false;
-    NimBLEDevice::startAdvertising();
+    // Sayım bu geri çağrıdan sonra güncellenebilir; asıl durumu döngüdeki bleWatch() belirler.
+    bleDrops++;
+    Serial.println("BLE baglantisi koptu.");
   }
 };
 
@@ -156,6 +181,16 @@ void bleSetup() {
   adv->addServiceUUID(hid->hidService()->getUUID());
   adv->setScanResponse(true);
   adv->start();
+}
+
+/** Bağlantı durumunu gerçek bağlantı sayısından tutar; kimse bağlı değilse reklamın açık olduğundan emin olur. */
+void bleWatch() {
+  static unsigned long last = 0;
+  if (millis() - last < 500) return;
+  last = millis();
+  bool c = bleServer->getConnectedCount() > 0;
+  bleConnected = c;
+  if (!c && !NimBLEDevice::getAdvertising()->isAdvertising()) NimBLEDevice::startAdvertising();
 }
 
 uint8_t keyCount[256];
@@ -483,7 +518,7 @@ String unescape(const String &s) {
 String resetReason() {
   switch (esp_reset_reason()) {
     case ESP_RST_POWERON: return "guc_acildi";
-    case ESP_RST_SW: return "yazilim";
+    case ESP_RST_SW: return bootCause.length() ? "yazilim(" + bootCause + ")" : String("yazilim");
     case ESP_RST_PANIC: return "cokme";
     case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "bekci(watchdog)";
     case ESP_RST_BROWNOUT: return "dusuk_voltaj";
@@ -507,7 +542,8 @@ String statusLine() {
              " macros_running=0 version=" FW_VERSION " device=esp32 ip=" +
              (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("-")) +
              " uptime=" + uptimeStr() + " heap=" + String(ESP.getFreeHeap()) + " minheap=" + String(ESP.getMinFreeHeap()) +
-             " rssi=" + String(WiFi.RSSI()) + " wifidrops=" + String(wifiDrops) + " reset=" + resetReason();
+             " rssi=" + String(WiFi.RSSI()) + " wifidrops=" + String(wifiDrops) + " wifireason=" + String(lastDiscReason) + " bledrops=" + String(bleDrops) +
+             " reset=" + resetReason();
   return s;
 }
 
@@ -718,7 +754,8 @@ void handleRoot() {
        "<br>Komut adresi: <b>" + ip + ":" + String(cfg.port) + "</b> (" HOSTNAME ".local)"
        "<br>Çalışma süresi: " + uptimeStr() + " · Boş bellek: " + String(ESP.getFreeHeap() / 1024) + " KB (en düşük " +
        String(ESP.getMinFreeHeap() / 1024) + " KB)<br>Wi-Fi sinyali: " + String(WiFi.RSSI()) + " dBm · Wi-Fi kopması: " +
-       String(wifiDrops) + " (son neden " + String(lastDiscReason) + ")<br>Son yeniden başlama nedeni: " + resetReason() + "</div>";
+       String(wifiDrops) + " (son neden " + String(lastDiscReason) + ") · Bluetooth kopması: " + String(bleDrops) +
+       "<br>Son yeniden başlama nedeni: " + resetReason() + "</div>";
   h += "<form method=post action=/save><h3>Ayarlar</h3>Wi-Fi adı<input name=ssid value=\"" + htmlEsc(cfg.ssid) + "\">"
        "Wi-Fi şifresi<input name=pass type=password placeholder='değiştirmek için yazın'>"
        "TCP port<input name=port type=number value=" + String(cfg.port) + ">"
@@ -741,7 +778,7 @@ void handleSave() {
   web.send(200, "text/html; charset=utf-8",
            "<meta charset=utf-8><p>Kaydedildi. Cihaz yeniden başlıyor; birkaç saniye sonra http://" HOSTNAME ".local adresini açın.</p>");
   delay(500);
-  ESP.restart();
+  restartWith("ayar_kaydi");
 }
 
 void startAP() {
@@ -753,6 +790,25 @@ void startAP() {
   Serial.println("Kurulum agi acildi: " AP_NAME " -> http://192.168.4.1");
 }
 
+// Neden 209 (SA Query zaman aşımı) kopmalarını önlemek için PMF kapalı bağlanılır;
+// router PMF zorunlu tutuyorsa (WPA3) üst üste başarısızlıkta PMF yeniden açılır.
+bool pmfOff = true;
+uint8_t failStreak = 0;
+
+void staConnect() {
+  WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+  if (pmfOff) {
+    esp_wifi_disconnect();
+    wifi_config_t c;
+    if (esp_wifi_get_config(WIFI_IF_STA, &c) == ESP_OK) {
+      c.sta.pmf_cfg.capable = false;
+      c.sta.pmf_cfg.required = false;
+      esp_wifi_set_config(WIFI_IF_STA, &c);
+    }
+    esp_wifi_connect();
+  }
+}
+
 void wifiBegin() {
   WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) {
     lastDiscReason = info.wifi_sta_disconnected.reason;
@@ -762,7 +818,7 @@ void wifiBegin() {
   WiFi.setAutoReconnect(true);
   WiFi.persistent(false);
   wifiStart = millis();
-  if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+  if (cfg.ssid.length()) staConnect();
   else startAP();
 }
 
@@ -804,7 +860,8 @@ void wifiLoop() {
   if (!up && cfg.ssid.length() && millis() - lastRetry > 15000) {
     lastRetry = millis();
     WiFi.disconnect(false, false);
-    WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    if (!everConnected && ++failStreak >= 3) { pmfOff = !pmfOff; failStreak = 0; }
+    staConnect();
   }
   // Kurulum ağı yalnız hiç bağlanamadıysa (ilk kurulum / yanlış şifre) açılır; sonradan kopmalarda açılmaz.
   if (!up && !apMode && (!cfg.ssid.length() || (!everConnected && millis() - wifiStart > 60000))) startAP();
@@ -936,7 +993,7 @@ void impHandle(const uint8_t *data, uint8_t len) {
     } else {
       impError(0x03);
       impState(0x02);
-      if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+      if (cfg.ssid.length()) staConnect();
     }
     wifiStart = millis();
   } else if (cmd == 0x02) {
@@ -994,6 +1051,8 @@ void serialLoop() {
 void setup() {
   Serial.setRxBufferSize(1024);
   Serial.begin(115200);
+  if (esp_reset_reason() == ESP_RST_SW && rtcMagic == 0x4D42u) { rtcCause[sizeof(rtcCause) - 1] = 0; bootCause = rtcCause; }
+  rtcMagic = 0;
   loadSettings();
   bleSetup();
   wifiBegin();
@@ -1019,8 +1078,9 @@ void setup() {
 void loop() {
   feedWdt();
   // Bellek tükenirse sessizce kilitlenmek yerine yeniden başla.
-  if (ESP.getFreeHeap() < 12000 || ESP.getMaxAllocHeap() < 4096) { Serial.println("Bellek azaldi, yeniden baslatiliyor."); delay(100); ESP.restart(); }
+  if (ESP.getFreeHeap() < 12000 || ESP.getMaxAllocHeap() < 4096) { Serial.println("Bellek azaldi, yeniden baslatiliyor."); delay(100); restartWith("bellek"); }
   serialLoop();
+  bleWatch();
   wifiLoop();
   web.handleClient();
   tcpLoop();

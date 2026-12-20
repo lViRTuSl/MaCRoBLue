@@ -253,6 +253,9 @@ olarak bağlanır; komutları Wi-Fi'dan (TCP) ve USB seriden alır.
 - **Mutlak konum (MOVE/CLICK x y/DRAG):** Windows BLE üzerinden mutlak fareyi her zaman uygulamadığı için varsayılan
   kip **kalem**dir (`ABSMODE PEN`): kart, harici çizim tableti gibi kalemi o noktada havada gezdirip imleci oraya koyar,
   tıklamalar fare tuşlarıyla yapılır. `ABSMODE MOUSE` eski mutlak fare kipine döner. `STATUS` içinde `absmode=` yazar.
+- **Bluetooth (1.0.5+):** Kart aynı anda yalnız bir bilgisayara bağlı kalır; bağlıyken reklam yapmaz. Kopunca
+  kendiliğinden yeniden reklam yapar, Windows eşleşmiş cihaza kendisi yeniden bağlanır. `STATUS` ayrıca `bledrops=` ve
+  `wifireason=` döner.
 - **İstemci yeniden bağlanmalı:** Wi-Fi gerçekten koparsa açık TCP bağlantısı da düşer (kısa kopmalarda, IP aynı kalırsa
   bağlantı çoğu zaman yaşar). İstemci okuma/yazma hatasında ya da 30 sn yanıt gelmezse bağlantıyı kapatıp birkaç saniyede bir
   süresiz yeniden bağlanmalı; yeniden bağlanınca `RELEASEALL` göndermelidir.
