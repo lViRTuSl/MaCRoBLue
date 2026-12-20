@@ -300,4 +300,8 @@ entegrasyon talepleri **GitHub'daki kalıcı iletişim PR'ı** üzerinden yürü
 
 ### Talepler
 
-(Henüz talep yok.)
+### T-000 — İletişim kanalı açıldı (2026-12-19)
+**İsteyen:** MaCRoBLue geliştiricisi
+**Talep:** Yeni talepleri bu maddenin altına, yukarıdaki biçimde ekleyin.
+**Yanıt:** Kanal hazır; protokol sürümü 1.1.1 (giriş/anahtar yok, TCP 5577 ve Bluetooth SPP varsayılan açık).
+**Durum:** yapıldı (1.1.1)
