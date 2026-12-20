@@ -253,6 +253,12 @@ olarak bağlanır; komutları Wi-Fi'dan (TCP) ve USB seriden alır.
 - **Mutlak konum (MOVE/CLICK x y/DRAG):** Windows BLE üzerinden mutlak fareyi her zaman uygulamadığı için varsayılan
   kip **kalem**dir (`ABSMODE PEN`): kart, harici çizim tableti gibi kalemi o noktada havada gezdirip imleci oraya koyar,
   tıklamalar fare tuşlarıyla yapılır. `ABSMODE MOUSE` eski mutlak fare kipine döner. `STATUS` içinde `absmode=` yazar.
+- **Komut dinleme ve kurulum modu (1.0.6+):** Durum sayfasında USB (COM) ve Wi-Fi (TCP) dinlemesi ayrı ayrı açılıp
+  kapatılır (kalıcı); komutla da: `LISTEN USB ON|OFF`, `LISTEN WIFI ON|OFF`. Tuşlar her zaman Bluetooth ile gider; Wi-Fi
+  bağlantısı kapanmaz. Otomatik kurulum modu varsayılan kapalıdır (Wi-Fi kayıtlı değilse yine açılır); olay kaydı sayfada.
+- **COM port kullanan istemciler:** Portu `DTR` ve `RTS` kapalı açın; aksi hâlde ESP32 her açılışta yeniden başlar ve Bluetooth
+  bağlantısı kısa süre düşer. 1.0.6'dan itibaren kart seri porta yalnız karşılama satırını ve komut yanıtlarını yazar
+  (olay kaydı yazılmaz). Seri giriş tamponu 4 KB'dır.
 - **Bluetooth (1.0.5+):** Kart aynı anda yalnız bir bilgisayara bağlı kalır; bağlıyken reklam yapmaz. Kopunca
   kendiliğinden yeniden reklam yapar, Windows eşleşmiş cihaza kendisi yeniden bağlanır. `STATUS` ayrıca `bledrops=` ve
   `wifireason=` döner.

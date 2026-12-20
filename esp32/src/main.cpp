@@ -43,6 +43,41 @@ void restartWith(const char *cause) {
   esp_restart();
 }
 
+// ---------------- Olay kaydı (durum sayfasında görünür) ----------------
+#define LOGN 30
+char evLog[LOGN][80];
+uint8_t evHead = 0, evCount = 0;
+portMUX_TYPE evMux = portMUX_INITIALIZER_UNLOCKED;
+
+void logEv(const char *fmt, ...) {
+  char b[80];
+  unsigned long t = millis() / 1000;
+  int n = snprintf(b, sizeof(b), "%02lu:%02lu:%02lu ", t / 3600, (t / 60) % 60, t % 60);
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(b + n, sizeof(b) - n, fmt, ap);
+  va_end(ap);
+  portENTER_CRITICAL(&evMux);
+  memcpy(evLog[evHead], b, sizeof(b));
+  evHead = (evHead + 1) % LOGN;
+  if (evCount < LOGN) evCount++;
+  portEXIT_CRITICAL(&evMux);
+  // Seri porta yazılmaz: COM üzerinden konuşan programlar (MiSABoT) yalnız komut yanıtlarını görür.
+}
+
+String evLogText() {
+  String o;
+  char line[80];
+  for (int i = 0; i < evCount; i++) {
+    int idx = (evHead + LOGN - 1 - i) % LOGN;  // en yeni üstte
+    portENTER_CRITICAL(&evMux);
+    memcpy(line, evLog[idx], sizeof(line));
+    portEXIT_CRITICAL(&evMux);
+    o += line; o += '\n';
+  }
+  return o;
+}
+
 void wdtCheck(void *) {
   if (millis() - loopTick > WDT_MS) restartWith("bekci");
 }
@@ -65,6 +100,9 @@ struct Settings {
   bool layoutTR = true;
   int typeDelay = 15;
   uint8_t absMode = 0;  // 0 = kalem (digitizer), 1 = mutlak fare
+  bool usbCmd = true;   // USB (COM) seri porttan gelen komutları dinle
+  bool wifiCmd = true;  // Wi-Fi (TCP) portundan gelen komutları dinle (Wi-Fi bağlantısı kapanmaz)
+  bool autoAp = false;  // Wi-Fi'a hiç bağlanamazsa kurulum ağını kendiliğinden aç (Wi-Fi kayıtlı değilse her zaman açılır)
 } cfg;
 Preferences prefs;
 
@@ -78,6 +116,9 @@ void loadSettings() {
   cfg.layoutTR = prefs.getBool("tr", true);
   cfg.typeDelay = prefs.getInt("td", 15);
   cfg.absMode = prefs.getUChar("am", 0);
+  cfg.usbCmd = prefs.getBool("usb", true);
+  cfg.wifiCmd = prefs.getBool("wcmd", true);
+  cfg.autoAp = prefs.getBool("aap", false);
   prefs.end();
 }
 
@@ -91,6 +132,9 @@ void saveSettings() {
   prefs.putBool("tr", cfg.layoutTR);
   prefs.putInt("td", cfg.typeDelay);
   prefs.putUChar("am", cfg.absMode);
+  prefs.putBool("usb", cfg.usbCmd);
+  prefs.putBool("wcmd", cfg.wifiCmd);
+  prefs.putBool("aap", cfg.autoAp);
   prefs.end();
 }
 
@@ -146,20 +190,61 @@ class ServerCb : public NimBLEServerCallbacks {
     // Wi-Fi ile radyoyu paylaşırken kopmaması için daha toleranslı bağlantı: 15-30 ms aralık, 6 sn zaman aşımı.
     s->updateConnParams(desc->conn_handle, 12, 24, 0, 600);
     bleConnected = true;
-    Serial.println("Bilgisayar baglandi (BLE).");
   }
   void onAuthenticationComplete(ble_gap_conn_desc *desc) override {
-    Serial.println(desc->sec_state.encrypted ? "BLE eslesme tamam (sifreli)." : "BLE eslesme basarisiz.");
+    logEv(desc->sec_state.encrypted ? "BLE eslesme tamam (sifreli)" : "BLE eslesme basarisiz");
   }
   void onDisconnect(NimBLEServer *s) override {
     // Sayım bu geri çağrıdan sonra güncellenebilir; asıl durumu döngüdeki bleWatch() belirler.
     bleDrops++;
-    Serial.println("BLE baglantisi koptu.");
   }
 };
 
+const char *discText(int reason) {
+  switch (reason) {
+    case 0x208: return "baglanti zaman asimi (sinyal/radyo)";
+    case 0x213: return "bilgisayar kapatti";
+    case 0x216: return "kart kapatti";
+    case 0x23E: return "baglanti kurulamadi";
+    case 0x205: return "kimlik dogrulama hatasi";
+    case 0x206: return "eslesme anahtari yok";
+    case 0x222: return "LL yanit zaman asimi";
+    case 0x23B: return "kabul edilemez parametre";
+    default: return "diger";
+  }
+}
+
+int gapEvent(ble_gap_event *e, void *) {
+  switch (e->type) {
+    case BLE_GAP_EVENT_CONNECT:
+      logEv("BLE baglanti %s (durum %d)", e->connect.status == 0 ? "kuruldu" : "basarisiz", e->connect.status);
+      break;
+    case BLE_GAP_EVENT_DISCONNECT:
+      logEv("BLE koptu: 0x%03X %s", e->disconnect.reason, discText(e->disconnect.reason));
+      break;
+    case BLE_GAP_EVENT_ENC_CHANGE:
+      logEv("BLE sifreleme %s (%d)", e->enc_change.status == 0 ? "tamam" : "HATA", e->enc_change.status);
+      break;
+    case BLE_GAP_EVENT_SUBSCRIBE:
+      logEv("Bildirim aboneligi: oznitelik %d -> %s", e->subscribe.attr_handle, e->subscribe.cur_notify ? "acik" : "kapali");
+      break;
+    case BLE_GAP_EVENT_CONN_UPDATE: {
+      ble_gap_conn_desc d;
+      if (ble_gap_conn_find(e->conn_update.conn_handle, &d) == 0)
+        logEv("Baglanti ayari: aralik %u ms, zaman asimi %u ms", d.conn_itvl * 5 / 4, d.supervision_timeout * 10);
+      break;
+    }
+    case BLE_GAP_EVENT_REPEAT_PAIRING:
+      logEv("Bilgisayar yeniden eslesmek istedi");
+      break;
+    default: break;
+  }
+  return 0;
+}
+
 void bleSetup() {
   NimBLEDevice::init(DEVICE_NAME);
+  NimBLEDevice::setCustomGapHandler(gapEvent);
   NimBLEDevice::setSecurityAuth(true, false, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
   bleServer = NimBLEDevice::createServer();
@@ -190,7 +275,33 @@ void bleWatch() {
   last = millis();
   bool c = bleServer->getConnectedCount() > 0;
   bleConnected = c;
-  if (!c && !NimBLEDevice::getAdvertising()->isAdvertising()) NimBLEDevice::startAdvertising();
+  static unsigned long noSubSince = 0, downSince = 0;
+  if (c) {
+    downSince = 0;
+    // Bağlı ama bilgisayar klavye bildirimlerine abone değilse tuşlar gitmez: 20 sn sürerse bağlantıyı yenile.
+    if (inKb->getSubscribedCount() == 0) {
+      if (!noSubSince) noSubSince = millis();
+      else if (millis() - noSubSince > 20000) {
+        logEv("Bagli ama klavye bildirimi kapali; baglanti yenileniyor");
+        for (uint16_t h : bleServer->getPeerDevices()) bleServer->disconnect(h);
+        noSubSince = 0;
+      }
+    } else noSubSince = 0;
+  } else {
+    noSubSince = 0;
+    if (!downSince) downSince = millis();
+    NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
+    if (!adv->isAdvertising()) { NimBLEDevice::startAdvertising(); logEv("Reklam yeniden baslatildi"); }
+    // Uzun süre kimse bağlanmazsa reklamı tazele.
+    if (millis() - downSince > 60000) { adv->stop(); adv->start(); downSince = millis(); }
+  }
+}
+
+void bleReset() {
+  logEv("Bluetooth elle yenilendi");
+  for (uint16_t h : bleServer->getPeerDevices()) bleServer->disconnect(h);
+  NimBLEDevice::getAdvertising()->stop();
+  NimBLEDevice::startAdvertising();
 }
 
 uint8_t keyCount[256];
@@ -199,43 +310,46 @@ uint8_t mouseButtons = 0;
 bool pointerAbs = false;
 uint16_t absX = 16383, absY = 16383;
 
+/** Tuşlar her zaman Bluetooth ile gider. */
+bool outputReady() { return bleConnected; }
+
 bool sendKb() {
-  if (!bleConnected) return false;
   uint8_t r[8] = {0};
   for (int b = 0; b < 8; b++) if (modCount[b]) r[0] |= (1 << b);
   int n = 0;
   for (int u = 1; u < 256 && n < 6; u++) if (keyCount[u]) r[2 + n++] = (uint8_t)u;
-  inKb->setValue(r, 8);
-  inKb->notify();
-  return true;
+  bool ok = false;
+  if (bleConnected) { inKb->setValue(r, 8); inKb->notify(); ok = true; }
+  return ok;
 }
 
 bool sendRel(int dx, int dy, int wheel, int pan) {
-  if (!bleConnected) return false;
   uint8_t r[5] = {(uint8_t)(pointerAbs ? 0 : mouseButtons), (uint8_t)(int8_t)dx, (uint8_t)(int8_t)dy,
                   (uint8_t)(int8_t)wheel, (uint8_t)(int8_t)pan};
-  inRel->setValue(r, 5);
-  inRel->notify();
-  return true;
+  bool ok = false;
+  if (bleConnected) { inRel->setValue(r, 5); inRel->notify(); ok = true; }
+  return ok;
 }
 
 bool sendAbs(int wheel) {
-  if (!bleConnected) return false;
   uint8_t r[6] = {(uint8_t)(pointerAbs ? mouseButtons : 0), (uint8_t)(absX & 0xFF), (uint8_t)(absX >> 8),
                   (uint8_t)(absY & 0xFF), (uint8_t)(absY >> 8), (uint8_t)(int8_t)wheel};
-  inAbs->setValue(r, 6);
-  inAbs->notify();
-  return true;
+  bool ok = false;
+  if (bleConnected) { inAbs->setValue(r, 6); inAbs->notify(); ok = true; }
+  return ok;
 }
 
 /** Kalem raporu: bit0 uç, bit3 menzilde. */
 bool sendPen(bool inRange, bool tip, uint16_t x, uint16_t y) {
-  if (!bleConnected) return false;
-  uint8_t bits = (tip ? 0x01 : 0) | (inRange ? 0x08 : 0);
-  uint8_t r[6] = {bits, (uint8_t)(x & 0xFF), (uint8_t)(x >> 8), (uint8_t)(y & 0xFF), (uint8_t)(y >> 8), (uint8_t)(tip ? 128 : 0)};
-  inPen->setValue(r, 6);
-  inPen->notify();
-  return true;
+  bool ok = false;
+  if (bleConnected) {
+    uint8_t bits = (tip ? 0x01 : 0) | (inRange ? 0x08 : 0);
+    uint8_t r[6] = {bits, (uint8_t)(x & 0xFF), (uint8_t)(x >> 8), (uint8_t)(y & 0xFF), (uint8_t)(y >> 8), (uint8_t)(tip ? 128 : 0)};
+    inPen->setValue(r, 6);
+    inPen->notify();
+    ok = true;
+  }
+  return ok;
 }
 
 bool press(uint8_t usage, uint8_t mods) {
@@ -536,13 +650,14 @@ String uptimeStr() {
 }
 
 String statusLine() {
-  String s = "connected=" + String(bleConnected ? 1 : 0) + " state=" + (bleConnected ? "CONNECTED" : "READY") +
+  String s = "connected=" + String(outputReady() ? 1 : 0) + " state=" + (outputReady() ? "CONNECTED" : "READY") +
              " host=- screen=" + String(cfg.screenW) + "x" + String(cfg.screenH) +
              " layout=" + (cfg.layoutTR ? "TR_Q" : "US") + " typedelay=" + String(cfg.typeDelay) + " absmode=" + (cfg.absMode ? "MOUSE" : "PEN") +
              " macros_running=0 version=" FW_VERSION " device=esp32 ip=" +
              (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("-")) +
              " uptime=" + uptimeStr() + " heap=" + String(ESP.getFreeHeap()) + " minheap=" + String(ESP.getMinFreeHeap()) +
-             " rssi=" + String(WiFi.RSSI()) + " wifidrops=" + String(wifiDrops) + " wifireason=" + String(lastDiscReason) + " bledrops=" + String(bleDrops) +
+             " rssi=" + String(WiFi.RSSI()) + " wifidrops=" + String(wifiDrops) + " wifireason=" + String(lastDiscReason) + " bledrops=" + String(bleDrops) + " kbsub=" + String(inKb->getSubscribedCount()) +
+             " listen_usb=" + (cfg.usbCmd ? "on" : "off") + " listen_wifi=" + (cfg.wifiCmd ? "on" : "off") +
              " reset=" + resetReason();
   return s;
 }
@@ -560,7 +675,7 @@ String exec(String line, Ctx &ctx) {
   if (cmd == "AUTH") return "AUTHENTICATED";
   if (cmd == "PING") return "PONG";
   if (cmd == "QUIT" || cmd == "EXIT" || cmd == "BYE") { ctx.quit = true; return "BYE"; }
-  if (cmd == "HELP") return "PING STATUS HELP QUIT | KEY DOWN UP RELEASEALL TYPE TYPEDELAY LAYOUT | ABSMODE MOVE MOVEN MOVEREL CLICK DCLICK MDOWN MUP DRAG SCROLL HSCROLL SCREEN | WAIT";
+  if (cmd == "HELP") return "PING STATUS HELP QUIT | KEY DOWN UP RELEASEALL TYPE TYPEDELAY LAYOUT LISTEN | ABSMODE MOVE MOVEN MOVEREL CLICK DCLICK MDOWN MUP DRAG SCROLL HSCROLL SCREEN | WAIT";
   if (cmd == "STATUS") return statusLine();
   if (cmd == "SCREEN") {
     if (a.empty()) return String(cfg.screenW) + " " + String(cfg.screenH);
@@ -594,6 +709,15 @@ String exec(String line, Ctx &ctx) {
     }
     return cfg.absMode ? "MOUSE" : "PEN";
   }
+  if (cmd == "LISTEN") {
+    if (a.size() >= 2) {
+      String w = a[0], v = a[1]; w.toUpperCase(); v.toUpperCase();
+      bool on = v == "ON" || v == "1";
+      if (w == "USB") cfg.usbCmd = on; else if (w == "WIFI") cfg.wifiCmd = on; else FAIL(400, "LISTEN USB|WIFI ON|OFF");
+      saveSettings();
+    }
+    return String("usb=") + (cfg.usbCmd ? "on" : "off") + " wifi=" + (cfg.wifiCmd ? "on" : "off");
+  }
   if (cmd == "WAIT" || cmd == "SLEEP") {
     if (!argInt(a, 0, 0, 60000, v1, ctx)) return String();
     pause(v1);
@@ -607,7 +731,7 @@ String exec(String line, Ctx &ctx) {
     FAIL(404, "ESP32 surumunde kayitli makro yok");
   }
 
-  if (!bleConnected) FAIL(503, "bilgisayara bagli degil");
+  if (!outputReady()) FAIL(503, "bilgisayara bagli degil (Bluetooth)");
 
   if (cmd == "KEY" || cmd == "TAP" || cmd == "PRESS") {
     Stroke s;
@@ -749,13 +873,28 @@ void handleRoot() {
                "<title>MaCRoBLue ESP32</title><style>body{font-family:sans-serif;max-width:480px;margin:20px auto;padding:0 12px}"
                "input,select{width:100%;padding:8px;margin:4px 0 12px;box-sizing:border-box}button{padding:10px 16px}"
                ".k{background:#eef;padding:10px;border-radius:8px}</style><h2>MaCRoBLue ESP32</h2><div class=k>");
-  h += "Sürüm: " FW_VERSION "<br>Bilgisayar (BLE): " + String(bleConnected ? "bağlı" : "bağlantı bekleniyor") +
+  String ble = bleConnected ? (inKb->getSubscribedCount() ? String("bağlı, tuşlar gidiyor") : String("bağlı ama bilgisayar tuşları dinlemiyor"))
+                            : String("bağlantı bekleniyor");
+  h += "Sürüm: " FW_VERSION "<br>Bilgisayar (BLE): <b>" + ble + "</b>" +
        "<br>Wi-Fi: " + (WiFi.status() == WL_CONNECTED ? htmlEsc(WiFi.SSID()) : String("bağlı değil")) +
        "<br>Komut adresi: <b>" + ip + ":" + String(cfg.port) + "</b> (" HOSTNAME ".local)"
        "<br>Çalışma süresi: " + uptimeStr() + " · Boş bellek: " + String(ESP.getFreeHeap() / 1024) + " KB (en düşük " +
        String(ESP.getMinFreeHeap() / 1024) + " KB)<br>Wi-Fi sinyali: " + String(WiFi.RSSI()) + " dBm · Wi-Fi kopması: " +
        String(wifiDrops) + " (son neden " + String(lastDiscReason) + ") · Bluetooth kopması: " + String(bleDrops) +
-       "<br>Son yeniden başlama nedeni: " + resetReason() + "</div>";
+       "<br>Son yeniden başlama nedeni: " + resetReason() + " · <a href=/>Yenile</a></div>";
+  auto srcRow = [](const char *name, const char *key, bool on) {
+    return String("<form method=post action=/toggle style='margin:8px 0'><input type=hidden name=src value=") + key + ">" + name +
+           ": <b style='color:" + (on ? "green'>AÇIK" : "red'>KAPALI") + "</b> <button>" + (on ? "Kapat" : "Aç") + "</button></form>";
+  };
+  h += "<h3>Komut dinleme</h3><p style='font-size:13px'>Tuş ve fare her zaman Bluetooth ile bilgisayara gider. "
+       "Aşağıdakiler kartın komutları nereden dinleyeceğini seçer.</p>" +
+       srcRow("USB (COM) seri port", "usb", cfg.usbCmd) + srcRow(("Wi-Fi (TCP " + String(cfg.port) + ")").c_str(), "wifi", cfg.wifiCmd) +
+       srcRow("Otomatik kurulum modu (Wi-Fi'a hiç bağlanamazsa)", "ap", cfg.autoAp) +
+       "<p style='font-size:13px'>Kurulum ağı şu an: <b>" + String(apMode ? "açık" : "kapalı") + "</b>. Wi-Fi bir kez bağlandıktan sonra kopmalarda hiç açılmaz.</p>" +
+
+       "<form method=post action=/blereset style='display:inline'><button>Bluetooth'u yenile</button></form> "
+       "<form method=post action=/test style='display:inline'><button>Test: fareyi kıpırdat</button></form>";
+  h += "<h3>Olay kaydı</h3><pre style='font-size:12px;background:#f4f4f4;padding:8px;white-space:pre-wrap'>" + htmlEsc(evLogText()) + "</pre>";
   h += "<form method=post action=/save><h3>Ayarlar</h3>Wi-Fi adı<input name=ssid value=\"" + htmlEsc(cfg.ssid) + "\">"
        "Wi-Fi şifresi<input name=pass type=password placeholder='değiştirmek için yazın'>"
        "TCP port<input name=port type=number value=" + String(cfg.port) + ">"
@@ -781,13 +920,33 @@ void handleSave() {
   restartWith("ayar_kaydi");
 }
 
+void backHome() { web.sendHeader("Location", "/"); web.send(303); }
+
+void handleToggle() {
+  String src = web.arg("src");
+  if (src == "usb") cfg.usbCmd = !cfg.usbCmd;
+  else if (src == "wifi") cfg.wifiCmd = !cfg.wifiCmd;
+  else if (src == "ap") cfg.autoAp = !cfg.autoAp;
+  saveSettings();
+  logEv("Ayar %s: %s", src.c_str(), (src == "usb" ? cfg.usbCmd : src == "wifi" ? cfg.wifiCmd : cfg.autoAp) ? "acik" : "kapali");
+  backHome();
+}
+
+void handleBleReset() { bleReset(); backHome(); }
+
+void handleTest() {
+  if (outputReady()) { mouseMove(40, 0); delay(150); mouseMove(-40, 0); logEv("Test: fare kipirdatildi"); }
+  else logEv("Test: bilgisayara bagli degil");
+  backHome();
+}
+
 void startAP() {
   if (apMode) return;
   apMode = true;
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(AP_NAME);
   dns.start(53, "*", WiFi.softAPIP());
-  Serial.println("Kurulum agi acildi: " AP_NAME " -> http://192.168.4.1");
+  logEv("Kurulum agi acildi: " AP_NAME " -> http://192.168.4.1");
 }
 
 // Neden 209 (SA Query zaman aşımı) kopmalarını önlemek için PMF kapalı bağlanılır;
@@ -832,12 +991,12 @@ void wifiLoop() {
     if (everConnected) { wifiDrops++; if (WiFi.localIP() != lastIp) restartTcp(); }
     lastIp = WiFi.localIP();
     everConnected = true;
-    Serial.println("Wi-Fi bagli: " + WiFi.localIP().toString() + ":" + String(cfg.port) + " (" HOSTNAME ".local)");
+    logEv("Wi-Fi bagli: %s:%u", WiFi.localIP().toString().c_str(), cfg.port);
   }
   if (!up && wasUp) {
     downSince = millis();
     lastRetry = millis();
-    Serial.println("Wi-Fi koptu, neden " + String(lastDiscReason) + ". Yeniden baglaniliyor.");
+    logEv("Wi-Fi koptu, neden %u", lastDiscReason);
   }
   wasUp = up;
   if (up && !mdnsStarted) {
@@ -852,7 +1011,7 @@ void wifiLoop() {
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
     apMode = false;
-    Serial.println("Kurulum agi kapatildi.");
+    logEv("Kurulum agi kapatildi");
   }
   if (!up && mdnsStarted) { MDNS.end(); mdnsStarted = false; }
   // Kendiliğinden yeniden bağlanma her zaman tutmuyor: 10 sn bekledikten sonra 15 sn'de bir elle yeniden dene.
@@ -864,7 +1023,7 @@ void wifiLoop() {
     staConnect();
   }
   // Kurulum ağı yalnız hiç bağlanamadıysa (ilk kurulum / yanlış şifre) açılır; sonradan kopmalarda açılmaz.
-  if (!up && !apMode && (!cfg.ssid.length() || (!everConnected && millis() - wifiStart > 60000))) startAP();
+  if (!up && !apMode && (!cfg.ssid.length() || (cfg.autoAp && !everConnected && millis() - wifiStart > 60000))) startAP();
   if (apMode) dns.processNextRequest();
 }
 
@@ -894,8 +1053,14 @@ void restartTcp() {
   tcp->setNoDelay(true);
 }
 
+void stopTcp() {
+  for (int i = 0; i < 4; i++) dropClient(i);
+  if (tcp) { tcp->end(); delete tcp; tcp = nullptr; }
+}
+
 void tcpLoop() {
-  if (!tcp) return;
+  if (!cfg.wifiCmd) { if (tcp) stopTcp(); return; }  // Wi-Fi bağlı kalır, yalnız TCP dinlemesi kapanır
+  if (!tcp) restartTcp();
   WiFiClient nc = tcp->available();
   if (nc) {
     int slot = -1;
@@ -1015,7 +1180,7 @@ void impHandle(const uint8_t *data, uint8_t len) {
 void serialChar(char ch) {
   if (ch == '\n') {
     bool quit = false;
-    String r = handleLine(serialBuf, quit);
+    String r = cfg.usbCmd ? handleLine(serialBuf, quit) : String();  // dinleme kapalıysa satırlar yok sayılır
     serialBuf = "";
     if (r.length()) Serial.println(r);
   } else if (ch != '\r') {
@@ -1049,7 +1214,7 @@ void serialLoop() {
 
 // ---------------- Ana döngü ----------------
 void setup() {
-  Serial.setRxBufferSize(1024);
+  Serial.setRxBufferSize(4096);
   Serial.begin(115200);
   if (esp_reset_reason() == ESP_RST_SW && rtcMagic == 0x4D42u) { rtcCause[sizeof(rtcCause) - 1] = 0; bootCause = rtcCause; }
   rtcMagic = 0;
@@ -1058,6 +1223,9 @@ void setup() {
   wifiBegin();
   web.on("/", handleRoot);
   web.on("/save", HTTP_POST, handleSave);
+  web.on("/toggle", HTTP_POST, handleToggle);
+  web.on("/blereset", HTTP_POST, handleBleReset);
+  web.on("/test", HTTP_POST, handleTest);
   web.onNotFound([] {
     if (apMode) { web.sendHeader("Location", "http://192.168.4.1/"); web.send(302); }
     else web.send(404, "text/plain", "yok");
@@ -1072,13 +1240,13 @@ void setup() {
   if (esp_timer_create(&ta, &th) == ESP_OK) esp_timer_start_periodic(th, 5000000ULL);
   Serial.println();
   Serial.println(greeting());
-  Serial.println("Son yeniden baslama nedeni: " + resetReason());
+  logEv("Acilis " FW_VERSION ", onceki yeniden baslama: %s", resetReason().c_str());
 }
 
 void loop() {
   feedWdt();
   // Bellek tükenirse sessizce kilitlenmek yerine yeniden başla.
-  if (ESP.getFreeHeap() < 12000 || ESP.getMaxAllocHeap() < 4096) { Serial.println("Bellek azaldi, yeniden baslatiliyor."); delay(100); restartWith("bellek"); }
+  if (ESP.getFreeHeap() < 12000 || ESP.getMaxAllocHeap() < 4096) { restartWith("bellek"); }
   serialLoop();
   bleWatch();
   wifiLoop();
