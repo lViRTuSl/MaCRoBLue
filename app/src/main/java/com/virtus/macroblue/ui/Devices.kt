@@ -90,9 +90,9 @@ fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertica
         Box {
             Row(
                 Modifier.then(if (vertical) Modifier.fillMaxWidth() else Modifier.widthIn(min = 96.dp, max = 180.dp))
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (connected) c.primaryContainer else c.surfaceContainerHigh)
-                    .border(if (connected) 2.dp else 0.dp, if (connected) c.primary else Color.Transparent, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .then(if (connected) Modifier.background(Brand.gradient) else Modifier.background(Brand.Glass))
+                    .border(1.dp, Brand.stroke, RoundedCornerShape(22.dp))
                     .combinedClickable(
                         onClick = { if (!connected) hub.keyboard.connect(d.address) },
                         onLongClick = { menuFor = d.address },
@@ -100,15 +100,18 @@ fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertica
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(kindIcon(d.kind), null, tint = if (connected) c.primary else c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(32.dp).clip(CircleShape).background(if (connected) Color.White.copy(alpha = 0.2f) else Brand.GlassHigh),
+                    contentAlignment = Alignment.Center) {
+                    Icon(kindIcon(d.kind), null, tint = if (connected) Color.White else c.primary, modifier = Modifier.size(18.dp))
+                }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyMedium)
+                        style = MaterialTheme.typography.bodyMedium, color = if (connected) Color.White else c.onSurface)
                     Text(
                         when { connected -> "Bağlı"; connecting -> "Bağlanıyor…"; else -> "Dokun: bağlan" },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (connected) RunningGreen else c.onSurfaceVariant,
+                        color = if (connected) Color.White.copy(alpha = 0.85f) else c.onSurfaceVariant,
                     )
                 }
                 if (connecting) { Spacer(Modifier.width(6.dp)); CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }
@@ -123,11 +126,12 @@ fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertica
     val add: @Composable () -> Unit = {
         Row(
             Modifier.then(if (vertical) Modifier.fillMaxWidth() else Modifier)
-                .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                .clip(RoundedCornerShape(22.dp)).background(Brand.Glass)
+                .border(1.dp, Brand.Blue.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
                 .combinedClickable(onClick = onAdd).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
+            Icon(Icons.Default.Add, null, tint = Brand.Blue, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp))
             Column {
                 Text(if (devices.isEmpty()) "Cihaz ekle" else "Ekle", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 Text("Eşleştir / bağlan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

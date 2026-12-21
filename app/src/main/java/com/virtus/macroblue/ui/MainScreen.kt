@@ -64,6 +64,23 @@ import com.virtus.macroblue.hid.HidState
 import com.virtus.macroblue.hid.HidStatus
 import com.virtus.macroblue.update.UpdateState
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 
 private val TABS: List<Pair<String, ImageVector>> = listOf(
     "Kumanda" to Icons.Default.SettingsRemote,
@@ -120,28 +137,15 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         Scaffold(
+            containerColor = Brand.Bg,
             topBar = {
-                Column {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text("MaCRoBLue", fontWeight = FontWeight.Bold)
-                                Text(statusLine(status), style = MaterialTheme.typography.labelSmall,
-                                    color = if (connected) RunningGreen else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        },
-                        actions = { IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Ayarlar") } },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                    )
+                Column(Modifier.statusBarsPadding()) {
+                    Header(status, onSettings = { showSettings = true })
                     if (!wide) DeviceStrip(hub, s.devices, status) { showAdd = true }
                 }
             },
             bottomBar = {
-                if (!wide) NavigationBar {
-                    TABS.forEachIndexed { i, (label, icon) ->
-                        NavigationBarItem(selected = pager.targetPage == i, onClick = { scope.launch { pager.animateScrollToPage(i) } }, icon = { Icon(icon, null) }, label = { Text(label) })
-                    }
-                }
+                if (!wide) PillNav(pager.targetPage) { i -> scope.launch { pager.animateScrollToPage(i) } }
             },
             floatingActionButton = {
                 if (pager.currentPage == 3) {
@@ -164,7 +168,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
         ) { pad ->
             Row(Modifier.fillMaxSize().padding(pad)) {
                 if (wide) {
-                    NavigationRail {
+                    NavigationRail(containerColor = Brand.Bg) {
                         TABS.forEachIndexed { i, (label, icon) ->
                             NavigationRailItem(selected = pager.targetPage == i, onClick = { scope.launch { pager.animateScrollToPage(i) } }, icon = { Icon(icon, null) }, label = { Text(label) })
                         }
@@ -181,11 +185,15 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
                         beyondViewportPageCount = 1,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) { page ->
+                        // Sayfa geçişinde hafif küçülme ve solma
+                        val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - off * 0.5f; scaleX = 1f - off * 0.06f; scaleY = 1f - off * 0.06f }) {
                         when (page) {
                             0 -> RemotePane(hub, s.swipeRemote)
                             1 -> TouchpadPane(hub, s)
                             2 -> KeyboardPane(hub)
                             else -> MacroPane(hub, connected) { toast(it) }
+                        }
                         }
                     }
                 }
@@ -321,3 +329,63 @@ private fun UpdateBanner(hub: Hub, state: UpdateState) {
     }
 }
 
+
+
+/** Üst başlık: degrade logo yazısı, durum satırı (bağlıyken yanıp sönen yeşil nokta) ve ayarlar. */
+@Composable
+private fun Header(status: HidStatus, onSettings: () -> Unit) {
+    val connected = status.state == HidState.CONNECTED
+    val pulse by rememberInfiniteTransition(label = "p").animateFloat(
+        0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a",
+    )
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("MaCRoBLue", style = MaterialTheme.typography.headlineSmall.merge(TextStyle(brush = Brand.gradient)))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(
+                    when (status.state) {
+                        HidState.CONNECTED -> RunningGreen.copy(alpha = pulse)
+                        HidState.CONNECTING -> Brand.Cyan.copy(alpha = pulse)
+                        else -> MaterialTheme.colorScheme.outline
+                    },
+                ))
+                Spacer(Modifier.width(8.dp))
+                Text(statusLine(status), style = MaterialTheme.typography.labelLarge,
+                    color = if (connected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Brand.Glass).border(1.dp, Brand.stroke, CircleShape)
+            .clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Tune, "Ayarlar")
+        }
+    }
+}
+
+/** Yüzen hap biçimli alt gezinme: seçili sekme degrade arka planla genişler. */
+@Composable
+private fun PillNav(selected: Int, onSelect: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brand.Glass)
+                .border(1.dp, Brand.stroke, RoundedCornerShape(32.dp)).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TABS.forEachIndexed { i, (label, icon) ->
+                val sel = i == selected
+                val w by androidx.compose.animation.core.animateFloatAsState(if (sel) 1.8f else 1f, label = "w")
+                Row(
+                    Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(26.dp))
+                        .then(if (sel) Modifier.background(Brand.gradient) else Modifier)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, label, tint = if (sel) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                    AnimatedVisibility(sel) {
+                        Text(label, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}

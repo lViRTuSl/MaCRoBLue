@@ -2,6 +2,17 @@ package com.virtus.macroblue.ui
 
 import android.content.ClipboardManager
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,13 +88,14 @@ fun KeyboardPane(hub: Hub) {
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { tap(0x28); text = "" }),
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Mod.LCTRL to "Ctrl", Mod.LSHIFT to "Shift", Mod.LALT to "Alt", Mod.LGUI to "Win").forEach { (m, l) ->
-                FilterChip(selected = mods and m != 0, onClick = { mods = mods xor m }, label = { Text(l) })
+                Tile(l, selected = mods and m != 0) { mods = mods xor m }
             }
-            AssistChip(onClick = { text = "" }, label = { Text("Temizle") })
+            Tile("Temizle") { text = "" }
         }
         KeyRow {
             Key("Esc") { tap(0x29) }; Key("Tab") { tap(0x2B) }
@@ -98,10 +110,11 @@ fun KeyboardPane(hub: Hub) {
             Key(null, Icons.Default.KeyboardArrowLeft) { tap(0x50) }; Key(null, Icons.Default.KeyboardArrowDown) { tap(0x51) }
             Key(null, Icons.Default.KeyboardArrowRight) { tap(0x4F) }; Key("PgDn") { tap(0x4E) }
         }
+        SectionTitle("F tuşları")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (1..12).forEach { n -> AssistChip(onClick = { tap(0x39 + n) }, label = { Text("F$n") }) }
-            AssistChip(onClick = { tap(0x46) }, label = { Text("PrtSc") })
-            AssistChip(onClick = { tap(0x49) }, label = { Text("Insert") })
+            (1..12).forEach { n -> Tile("F$n") { tap(0x39 + n) } }
+            Tile("PrtSc") { tap(0x46) }
+            Tile("Insert") { tap(0x49) }
         }
         var numpad by remember { mutableStateOf(false) }
         var confirmOff by remember { mutableStateOf(false) }
@@ -126,13 +139,12 @@ fun KeyboardPane(hub: Hub) {
             "Büyüt" to (0x52 to Mod.LGUI), "Başlat menüsü" to (0 to Mod.LGUI), "Dosya gezgini" to (0x08 to Mod.LGUI),
             "Görev yöneticisi" to (0x29 to (Mod.LCTRL or Mod.LSHIFT)),
         ), typer)
-        Text("Bilgisayar", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AssistChip(onClick = { typer.key(0x0F, Mod.LGUI) }, label = { Text("Kilitle") }, leadingIcon = { Icon(Icons.Default.Lock, null) })
-            AssistChip(onClick = { hub.scope.launch { kb.system(1, true); delay(60); kb.system(1, false) } },
-                label = { Text("Uyku") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) })
-            AssistChip(onClick = { confirmOff = true }, label = { Text("Kapat") }, leadingIcon = { Icon(Icons.Default.PowerSettingsNew, null) })
-            FilterChip(selected = numpad, onClick = { numpad = !numpad }, label = { Text("Sayı tuşları") })
+        SectionTitle("Bilgisayar")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("Kilitle", Icons.Default.Lock) { typer.key(0x0F, Mod.LGUI) }
+            Tile("Uyku", Icons.Default.Bedtime) { hub.scope.launch { kb.system(1, true); delay(60); kb.system(1, false) } }
+            Tile("Kapat", Icons.Default.PowerSettingsNew) { confirmOff = true }
+            Tile("Sayı tuşları", Icons.Default.Dialpad, selected = numpad) { numpad = !numpad }
         }
         if (numpad) {
             listOf(listOf("7" to 0x5F, "8" to 0x60, "9" to 0x61, "/" to 0x54), listOf("4" to 0x5C, "5" to 0x5D, "6" to 0x5E, "*" to 0x55),
@@ -149,15 +161,11 @@ fun KeyboardPane(hub: Hub) {
             }) { Text("Kapat") } },
             dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Vazgeç") } },
         )
-        AssistChip(
-            onClick = {
-                val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip
-                    ?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-                if (clip.isNotEmpty()) typer.type(clip)
-            },
-            leadingIcon = { Icon(Icons.Default.ContentPaste, null) },
-            label = { Text("Telefon panosundaki metni yaz") },
-        )
+        Tile("Telefon panosundaki metni yaz", Icons.Default.ContentPaste) {
+            val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip
+                ?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
+            if (clip.isNotEmpty()) typer.type(clip)
+        }
     }
 }
 
@@ -169,10 +177,25 @@ private fun KeyRow(content: @Composable RowScope.() -> Unit) =
 private fun RowScope.Key(label: String?, icon: ImageVector? = null, onTap: () -> Unit) =
     HoldKey(Modifier.weight(1f).fillMaxSize(), label, icon, onDown = onTap, onUp = {})
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShortcutGroup(title: String, items: List<Pair<String, Pair<Int, Int>>>, typer: com.virtus.macroblue.hid.Typer) {
-    Text(title, style = MaterialTheme.typography.labelLarge)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items.forEach { (l, k) -> AssistChip(onClick = { typer.key(k.first, k.second) }, label = { Text(l) }) }
+    SectionTitle(title)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (l, k) -> Tile(l) { typer.key(k.first, k.second) } }
+    }
+}
+
+/** Cam görünümlü kısayol kutucuğu. */
+@Composable
+fun Tile(label: String, icon: ImageVector? = null, selected: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.clip(shape).then(if (selected) Modifier.background(Brand.gradient) else Modifier.background(Brand.Glass))
+            .border(1.dp, Brand.stroke, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) { Icon(icon, null, modifier = Modifier.size(18.dp), tint = if (selected) Color.White else Brand.Blue); Spacer(Modifier.width(6.dp)) }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
     }
 }

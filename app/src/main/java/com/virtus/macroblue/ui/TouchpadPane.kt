@@ -28,6 +28,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Mouse
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.DisposableEffect
@@ -106,17 +110,22 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
-                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(32.dp))
+                    .background(Brush.linearGradient(listOf(Brand.GlassHigh, Brand.Glass, Brand.Bg)))
+                    .border(1.5.dp, Brush.linearGradient(listOf(Brand.Blue.copy(alpha = 0.6f), Brand.Violet.copy(alpha = 0.4f))), RoundedCornerShape(32.dp))
                     .drawBehind {
                         // Hafif ızgara ve parmak halkaları
-                        val step = 32.dp.toPx()
-                        val grid = ring.copy(alpha = 0.06f)
-                        var x = step; while (x < size.width) { drawLine(grid, Offset(x, 0f), Offset(x, size.height)); x += step }
-                        var y = step; while (y < size.height) { drawLine(grid, Offset(0f, y), Offset(size.width, y)); y += step }
+                        // Nokta ızgarası ve parmak altında parlayan halka
+                        val step = 28.dp.toPx()
+                        val dot = Color.White.copy(alpha = 0.07f)
+                        var x = step; while (x < size.width) {
+                            var y = step; while (y < size.height) { drawCircle(dot, 1.4.dp.toPx(), Offset(x, y)); y += step }
+                            x += step
+                        }
                         touches.forEach { p ->
-                            drawCircle(ring.copy(alpha = if (dragMode) 0.45f else 0.25f), 34.dp.toPx(), p)
-                            drawCircle(ring, 34.dp.toPx(), p, style = Stroke(2.dp.toPx()))
+                            val r = 70.dp.toPx()
+                            drawCircle(Brush.radialGradient(listOf((if (dragMode) Brand.Violet else Brand.Blue).copy(alpha = 0.55f), Color.Transparent), p, r), r, p)
+                            drawCircle(Color.White.copy(alpha = 0.8f), 26.dp.toPx(), p, style = Stroke(2.dp.toPx()))
                         }
                     }
                     .pointerInput(Unit) {
@@ -190,8 +199,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
             }
             // Dikey kaydırma şeridi
             Box(
-                Modifier.width(44.dp).fillMaxSize().clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                Modifier.width(48.dp).fillMaxSize().glass(RoundedCornerShape(24.dp))
                     .pointerInput(Unit) {
                         val dens = density
                         awaitEachGesture {
@@ -216,10 +224,16 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                 leadingIcon = { Icon(Icons.Default.ScreenRotation, null) })
             AssistChip(onClick = { typing = true }, label = { Text("Yaz") }, leadingIcon = { Icon(Icons.Default.Keyboard, null) })
         }
-        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HoldKey(Modifier.weight(2f).fillMaxSize(), "Sol", null, onDown = { kb.mouseButton(1, true) }, onUp = { kb.mouseButton(1, false) })
-            HoldKey(Modifier.weight(1f).fillMaxSize(), "Orta", null, onDown = { kb.mouseButton(4, true) }, onUp = { kb.mouseButton(4, false) })
-            HoldKey(Modifier.weight(2f).fillMaxSize(), "Sağ", null, onDown = { kb.mouseButton(2, true) }, onUp = { kb.mouseButton(2, false) })
+        // Dizüstü touchpad'i gibi birleşik tuş çubuğu
+        Row(Modifier.fillMaxWidth().height(64.dp).glass(RoundedCornerShape(24.dp))) {
+            HoldKey(Modifier.weight(2f).fillMaxSize(), "SOL", null, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
+                onDown = { kb.mouseButton(1, true) }, onUp = { kb.mouseButton(1, false) })
+            Box(Modifier.width(1.dp).fillMaxSize().padding(vertical = 14.dp).background(Brand.Stroke))
+            HoldKey(Modifier.weight(1f).fillMaxSize(), null, Icons.Default.Mouse, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
+                onDown = { kb.mouseButton(4, true) }, onUp = { kb.mouseButton(4, false) })
+            Box(Modifier.width(1.dp).fillMaxSize().padding(vertical = 14.dp).background(Brand.Stroke))
+            HoldKey(Modifier.weight(2f).fillMaxSize(), "SAĞ", null, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
+                onDown = { kb.mouseButton(2, true) }, onUp = { kb.mouseButton(2, false) })
         }
     }
 }

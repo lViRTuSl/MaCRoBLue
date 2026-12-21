@@ -1,6 +1,8 @@
 package com.virtus.macroblue.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.AssistChip
@@ -103,7 +105,9 @@ fun RemotePane(hub: Hub, swipeMode: Boolean) {
             if (swipeMode) SwipePad(hub, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f))
             else Box(
                 Modifier.align(Alignment.CenterHorizontally).widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f)
-                    .clip(CircleShape).background(c.surfaceContainerHigh),
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Brand.GlassHigh, Brand.Glass, Brand.Bg)))
+                    .border(1.dp, Brand.stroke, CircleShape),
             ) {
                 val arrow = Modifier.size(88.dp)
                 K(kb, Modifier.align(Alignment.TopCenter).then(arrow), null, Icons.Default.KeyboardArrowUp, 0x52, CircleShape)
@@ -111,8 +115,8 @@ fun RemotePane(hub: Hub, swipeMode: Boolean) {
                 K(kb, Modifier.align(Alignment.CenterStart).then(arrow), null, Icons.Default.KeyboardArrowLeft, 0x50, CircleShape)
                 K(kb, Modifier.align(Alignment.CenterEnd).then(arrow), null, Icons.Default.KeyboardArrowRight, 0x4F, CircleShape)
                 HoldKey(
-                    Modifier.align(Alignment.Center).size(108.dp), "Tamam", null, CircleShape,
-                    container = c.primary, content = c.onPrimary,
+                    Modifier.align(Alignment.Center).size(112.dp), "TAMAM", null, CircleShape,
+                    brush = Brand.gradient, content = Color.White,
                     onDown = { kb.press(0x28, 0) }, onUp = { kb.release(0x28, 0) },
                 )
             }
@@ -122,7 +126,7 @@ fun RemotePane(hub: Hub, swipeMode: Boolean) {
                 Rocker(kb, Modifier.weight(1f), "SES", Media.VOL_UP, Icons.Default.Add, Media.VOL_DOWN, Icons.Default.Remove)
                 Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     HoldKey(Modifier.weight(1.3f).fillMaxWidth(), "Oynat / Duraklat", Icons.Default.PlayArrow,
-                        container = c.secondaryContainer, content = c.onSecondaryContainer,
+                        brush = Brand.gradient, content = Color.White, iconSize = 34,
                         onDown = { kb.consumer(Media.PLAY_PAUSE, true) }, onUp = { kb.consumer(Media.PLAY_PAUSE, false) })
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         M(kb, "Sessiz", Icons.Default.VolumeOff, Media.MUTE, Modifier.fillMaxHeight())
@@ -153,22 +157,20 @@ fun RemotePane(hub: Hub, swipeMode: Boolean) {
 }
 
 @Composable
-private fun Section(title: String) =
-    Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+private fun Section(title: String) = SectionTitle(title)
 
 /** Dikey çift tuş (üst/alt), ortada etiket: ses ve kanal için. */
 @Composable
 private fun Rocker(kb: HidKeyboard, modifier: Modifier, title: String, up: Int, upIcon: ImageVector, down: Int, downIcon: ImageVector) {
     val c = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(c.surfaceContainerHighest),
+        modifier.fillMaxHeight().glass(RoundedCornerShape(28.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HoldKey(Modifier.weight(1f).fillMaxWidth(), null, upIcon, RoundedCornerShape(28.dp), container = Color.Transparent,
+        HoldKey(Modifier.weight(1f).fillMaxWidth(), null, upIcon, RoundedCornerShape(28.dp), container = Color.Transparent, bordered = false, iconSize = 30,
             onDown = { kb.consumer(up, true) }, onUp = { kb.consumer(up, false) })
         Text(title, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-        HoldKey(Modifier.weight(1f).fillMaxWidth(), null, downIcon, RoundedCornerShape(28.dp), container = Color.Transparent,
+        HoldKey(Modifier.weight(1f).fillMaxWidth(), null, downIcon, RoundedCornerShape(28.dp), container = Color.Transparent, bordered = false, iconSize = 30,
             onDown = { kb.consumer(down, true) }, onUp = { kb.consumer(down, false) })
     }
 }
@@ -180,7 +182,8 @@ private fun RowScope.M(kb: HidKeyboard, label: String, icon: ImageVector?, usage
 @Composable
 private fun K(kb: HidKeyboard, modifier: Modifier, label: String?, icon: ImageVector?, usage: Int,
               shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp)) =
-    HoldKey(modifier, label, icon, shape, container = if (shape == CircleShape) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest,
+    HoldKey(modifier, label, icon, shape, container = if (shape == CircleShape) Color.Transparent else Brand.Glass, bordered = shape != CircleShape,
+        iconSize = if (shape == CircleShape) 40 else 24,
         onDown = { kb.press(usage, 0) }, onUp = { kb.release(usage, 0) })
 
 /** Kaydırma alanı: kaydırma yönünde yön tuşu (uzun kaydırmada tekrar), dokunma Tamam. */
@@ -190,7 +193,7 @@ private fun SwipePad(hub: Hub, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     var last by remember { mutableStateOf<ImageVector?>(null) }
     Box(
-        modifier.clip(RoundedCornerShape(36.dp)).background(c.surfaceContainerHigh)
+        modifier.glass(RoundedCornerShape(36.dp)).background(Brush.radialGradient(listOf(Brand.Blue.copy(alpha = 0.12f), Color.Transparent)))
             .pointerInput(Unit) {
                 val step = 56.dp.toPx()
                 val slop = 12.dp.toPx()
