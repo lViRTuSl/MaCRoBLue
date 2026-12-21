@@ -76,14 +76,16 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                                     kb.mouseButton(1, true)
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
-                                val ev: PointerEvent = if (!dragging && maxPointers == 1 && travel < 12f * dens && waitMs > 0) {
-                                    withTimeoutOrNull(waitMs) { awaitPointerEvent() } ?: run {
+                                var got: PointerEvent? = null
+                                if (!dragging && maxPointers == 1 && travel < 12f * dens && waitMs > 0) {
+                                    got = withTimeoutOrNull(waitMs) { awaitPointerEvent() }
+                                    if (got == null) {
                                         dragging = true
                                         kb.mouseButton(1, true)
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        awaitPointerEvent()
                                     }
-                                } else awaitPointerEvent()
+                                }
+                                val ev: PointerEvent = got ?: awaitPointerEvent()
                                 ev.changes.firstOrNull()?.let { lastT = it.uptimeMillis }
                                 val pressed = ev.changes.filter { it.pressed }
                                 if (pressed.isEmpty()) break
