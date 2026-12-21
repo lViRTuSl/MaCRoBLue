@@ -45,10 +45,18 @@ class Updater(private val context: Context) {
         try {
             val conn = (URL("https://api.github.com/repos/${BuildConfig.GITHUB_REPO}/releases/latest").openConnection() as HttpURLConnection).apply {
                 setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "MaCRoBLue-Android")
                 connectTimeout = 10_000; readTimeout = 15_000
             }
             if (conn.responseCode != 200) {
-                _state.value = if (silent) UpdateState.Idle else UpdateState.Failed("Sürüm bilgisi alınamadı (${conn.responseCode}).")
+                // GitHub API mobil operatörlerin ortak IP'lerinde sık sık sınıra takılır (403/429):
+                // o zaman sürüm sayfasının yönlendirmesinden öğren.
+                val r = fromRedirect()
+                _state.value = when {
+                    r == null -> if (silent) UpdateState.Idle else UpdateState.Failed("Sürüm bilgisi alınamadı (${conn.responseCode}).")
+                    !isNewer(r.version, BuildConfig.VERSION_NAME) -> if (silent) UpdateState.Idle else UpdateState.UpToDate
+                    else -> UpdateState.Available(r)
+                }
                 return@withContext
             }
             val root = json.parseToJsonElement(conn.inputStream.bufferedReader().use { it.readText() }).jsonObject
@@ -68,9 +76,30 @@ class Updater(private val context: Context) {
                 ),
             )
         } catch (e: Exception) {
-            _state.value = if (silent) UpdateState.Idle else UpdateState.Failed("Bağlantı hatası: ${e.message}")
+            val r = fromRedirect()
+            _state.value = when {
+                r == null -> if (silent) UpdateState.Idle else UpdateState.Failed("Bağlantı hatası: ${e.message}")
+                !isNewer(r.version, BuildConfig.VERSION_NAME) -> if (silent) UpdateState.Idle else UpdateState.UpToDate
+                else -> UpdateState.Available(r)
+            }
         }
     }
+
+    /** API'siz yedek yol: /releases/latest adresinin yönlendirdiği etiketten sürümü ve APK adresini çıkarır. */
+    private fun fromRedirect(): Release? = try {
+        val c = (URL("https://github.com/${BuildConfig.GITHUB_REPO}/releases/latest").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "MaCRoBLue-Android")
+            connectTimeout = 10_000; readTimeout = 15_000
+        }
+        val loc = c.getHeaderField("Location").orEmpty()
+        c.disconnect()
+        val tag = loc.substringAfter("/releases/tag/", "").substringBefore('?').takeIf { it.isNotBlank() }
+        tag?.let {
+            val v = it.removePrefix("v")
+            Release(v, "", "https://github.com/${BuildConfig.GITHUB_REPO}/releases/download/$it/MaCRoBLue-$v.apk", 0L)
+        }
+    } catch (_: Exception) { null }
 
     suspend fun download(release: Release) = withContext(Dispatchers.IO) {
         try {
