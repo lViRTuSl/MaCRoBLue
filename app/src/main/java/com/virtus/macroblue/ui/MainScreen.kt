@@ -1,13 +1,12 @@
 package com.virtus.macroblue.ui
 
-import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,34 +15,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BluetoothConnected
-import androidx.compose.material.icons.filled.BluetoothDisabled
-import androidx.compose.material.icons.filled.BluetoothSearching
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -53,15 +42,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,6 +63,13 @@ import com.virtus.macroblue.hid.HidStatus
 import com.virtus.macroblue.update.UpdateState
 import kotlinx.coroutines.launch
 
+private val TABS: List<Pair<String, ImageVector>> = listOf(
+    "Kumanda" to Icons.Default.SettingsRemote,
+    "Touchpad" to Icons.Default.Mouse,
+    "Klavye" to Icons.Default.Keyboard,
+    "Makro" to Icons.Default.PlaylistPlay,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(hub: Hub, activity: MainActivity) {
@@ -83,179 +80,178 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
     val update by hub.updater.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     var showSettings by remember { mutableStateOf(false) }
+    var showAdd by remember { mutableStateOf(false) }
+    var askedBt by rememberSaveable { mutableStateOf(false) }
+    var autoAdd by rememberSaveable { mutableStateOf(false) }
+    val s = saved.settings
+    val tab = s.tab.coerceIn(0, TABS.lastIndex)
     val connected = status.state == HidState.CONNECTED
     val active = runs.isNotEmpty() || countdown > 0
-    val layout = hub.layout
 
     fun toast(msg: String) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("MaCRoBLue", fontWeight = FontWeight.Bold)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Ayarlar") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
-        },
-        floatingActionButton = {
-            val color by animateColorAsState(
-                if (active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, label = "fab",
-            )
-            ExtendedFloatingActionButton(
-                onClick = {
-                    if (!active && !connected) { toast("Önce bilgisayara bağlanın."); return@ExtendedFloatingActionButton }
-                    if (!hub.toggleAll() && !active) toast("Başlatılacak etkin makro yok.")
-                },
-                containerColor = color,
-                contentColor = if (active) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
-                icon = { Icon(if (active) Icons.Default.Stop else Icons.Default.PlayArrow, null) },
-                text = {
-                    Text(
-                        when {
-                            countdown > 0 -> "$countdown… (iptal)"
-                            active -> "Tümünü durdur"
-                            else -> "Tümünü başlat"
+    // Bluetooth kapalıysa açılışta bir kez açmayı iste; hiç cihaz yoksa ekleme penceresini bir kez aç.
+    LaunchedEffect(status.state) {
+        if (status.state == HidState.BT_DISABLED && !askedBt) {
+            askedBt = true
+            runCatching { ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+        }
+        if (status.state == HidState.READY && !autoAdd && s.devices.isEmpty() && s.lastHost == null) {
+            autoAdd = true; showAdd = true
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 600.dp
+        Scaffold(
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text("MaCRoBLue", fontWeight = FontWeight.Bold)
+                                Text(statusLine(status), style = MaterialTheme.typography.labelSmall,
+                                    color = if (connected) RunningGreen else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         },
+                        actions = { IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Ayarlar") } },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                     )
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { pad ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 4.dp,
-                bottom = pad.calculateBottomPadding() + 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { ConnectionCard(hub, activity, status) }
-            item { UpdateBanner(hub, update) }
-            items(saved.rows, key = { it.id }) { row ->
-                MacroRowCard(
-                    row = row,
-                    run = runs[row.id],
-                    layout = layout,
-                    connected = connected,
-                    store = hub.store,
-                    onToggle = {
-                        if (hub.engine.isRunning(row.id)) hub.engine.stop(row.id)
-                        else if (!connected) toast("Önce bilgisayara bağlanın.")
-                        else if (row.steps.isEmpty()) toast("Bu satırda tuş yok.")
-                        else hub.engine.start(row.id)
-                    },
-                    onDelete = { hub.engine.stop(row.id); hub.store.removeRow(row.id) },
-                )
-            }
-            item {
-                OutlinedButton(onClick = { hub.store.addRow() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Makro satırı ekle")
+                    if (!wide) DeviceStrip(hub, s.devices, status) { showAdd = true }
+                }
+            },
+            bottomBar = {
+                if (!wide) NavigationBar {
+                    TABS.forEachIndexed { i, (label, icon) ->
+                        NavigationBarItem(selected = tab == i, onClick = { hub.setTab(i) }, icon = { Icon(icon, null) }, label = { Text(label) })
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (tab == 3) {
+                    val color by animateColorAsState(
+                        if (active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, label = "fab",
+                    )
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            if (!active && !connected) { toast("Önce bir cihaza bağlanın."); return@ExtendedFloatingActionButton }
+                            if (!hub.toggleAll() && !active) toast("Başlatılacak etkin makro yok.")
+                        },
+                        containerColor = color,
+                        contentColor = if (active) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+                        icon = { Icon(if (active) Icons.Default.Stop else Icons.Default.PlayArrow, null) },
+                        text = { Text(when { countdown > 0 -> "$countdown… (iptal)"; active -> "Tümünü durdur"; else -> "Tümünü başlat" }) },
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { pad ->
+            Row(Modifier.fillMaxSize().padding(pad)) {
+                if (wide) {
+                    NavigationRail {
+                        TABS.forEachIndexed { i, (label, icon) ->
+                            NavigationRailItem(selected = tab == i, onClick = { hub.setTab(i) }, icon = { Icon(icon, null) }, label = { Text(label) })
+                        }
+                    }
+                    DeviceStrip(hub, s.devices, status, vertical = true) { showAdd = true }
+                }
+                Column(Modifier.weight(1f).fillMaxSize()) {
+                    StatusBanner(hub, activity, status) { showAdd = true }
+                    UpdateBanner(hub, update)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (tab) {
+                            0 -> RemotePane(hub)
+                            1 -> TouchpadPane(hub, s)
+                            2 -> KeyboardPane(hub)
+                            else -> MacroPane(hub, connected) { toast(it) }
+                        }
+                    }
                 }
             }
         }
     }
 
     if (showSettings) SettingsSheet(hub, activity, onDismiss = { showSettings = false }, toast = { toast(it) })
+    if (showAdd) AddDeviceSheet(hub) { showAdd = false }
 }
 
-@SuppressLint("MissingPermission")
+private fun statusLine(st: HidStatus): String = when (st.state) {
+    HidState.CONNECTED -> "Bağlı: ${st.hostName ?: "cihaz"}"
+    HidState.CONNECTING -> "Bağlanıyor: ${st.hostName ?: ""}"
+    HidState.READY -> "Bağlantı yok, cihaz seçin"
+    HidState.STARTING -> "Başlatılıyor…"
+    HidState.BT_DISABLED -> "Bluetooth kapalı"
+    HidState.NO_PERMISSION -> "Bluetooth izni gerekli"
+    HidState.OFF -> "Kapalı"
+    HidState.ERROR -> "Sorun var"
+}
+
+/** Bağlı değilken ne yapılacağını gösteren kısa kart. */
 @Composable
-private fun ConnectionCard(hub: Hub, activity: MainActivity, status: HidStatus) {
+private fun StatusBanner(hub: Hub, activity: MainActivity, status: HidStatus, onAdd: () -> Unit) {
     val ctx = LocalContext.current
-    var menu by remember { mutableStateOf(false) }
-    val (icon, tint, title) = when (status.state) {
-        HidState.CONNECTED -> Triple(Icons.Default.BluetoothConnected, RunningGreen, "Bağlı: ${status.hostName ?: "bilgisayar"}")
-        HidState.CONNECTING -> Triple(Icons.Default.BluetoothSearching, MaterialTheme.colorScheme.tertiary, "Bağlanıyor: ${status.hostName ?: ""}")
-        HidState.READY -> Triple(Icons.Default.Bluetooth, MaterialTheme.colorScheme.primary, "Klavye hazır, bağlantı yok")
-        HidState.STARTING -> Triple(Icons.Default.Bluetooth, MaterialTheme.colorScheme.outline, "Başlatılıyor…")
-        HidState.BT_DISABLED -> Triple(Icons.Default.BluetoothDisabled, MaterialTheme.colorScheme.outline, "Bluetooth kapalı")
-        HidState.NO_PERMISSION -> Triple(Icons.Default.BluetoothDisabled, MaterialTheme.colorScheme.error, "Bluetooth izni gerekli")
-        HidState.OFF -> Triple(Icons.Default.BluetoothDisabled, MaterialTheme.colorScheme.outline, "Kapalı")
-        HidState.ERROR -> Triple(Icons.Default.ErrorOutline, MaterialTheme.colorScheme.error, "Sorun var")
-    }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.large,
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(icon, null, tint = tint) }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    val sub = status.message ?: when (status.state) {
-                        HidState.CONNECTED -> "Telefon bu bilgisayarda klavye olarak görünüyor."
-                        HidState.READY -> "Kayıtlı bir bilgisayar seçin ya da yeni eşleştirin."
-                        else -> null
-                    }
-                    if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val show = status.state != HidState.CONNECTED && status.state != HidState.STARTING &&
+        !(status.state == HidState.CONNECTING && status.message == null)
+    AnimatedVisibility(show) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    status.message ?: when (status.state) {
+                        HidState.READY -> "Üstten bir cihaz seçin ya da yeni cihaz ekleyin."
+                        HidState.BT_DISABLED -> "Bluetooth kapalı."
+                        HidState.NO_PERMISSION -> "Bluetooth izni gerekli."
+                        else -> "Bluetooth klavye başlatılamadı."
+                    },
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
                 when (status.state) {
                     HidState.NO_PERMISSION -> Button(onClick = { activity.requestPermissions() }) { Text("İzin ver") }
                     HidState.BT_DISABLED -> Button(onClick = {
                         runCatching { ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
-                    }) { Text("Bluetooth'u aç") }
+                    }) { Text("Aç") }
                     HidState.ERROR, HidState.OFF -> Button(onClick = { hub.keyboard.stop(); activity.requestPermissions() }) { Text("Yeniden dene") }
-                    HidState.CONNECTED, HidState.CONNECTING ->
-                        FilledTonalButton(onClick = { hub.keyboard.disconnect() }) { Text("Bağlantıyı kes") }
-                    HidState.READY -> {
-                        Box {
-                            Button(onClick = { menu = true }) { Text("Bağlan") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                val hosts = hub.keyboard.bondedHosts()
-                                if (hosts.isEmpty()) DropdownMenuItem(text = { Text("Eşleşmiş cihaz yok") }, onClick = { menu = false })
-                                hosts.forEach { h ->
-                                    DropdownMenuItem(
-                                        text = { Text(h.name) },
-                                        leadingIcon = { Icon(Icons.Default.Bluetooth, null) },
-                                        onClick = { menu = false; hub.keyboard.connect(h.address) },
-                                    )
-                                }
-                            }
-                        }
-                        OutlinedButton(onClick = {
-                            hub.keyboard.allowNewHost()
-                            runCatching {
-                                ctx.startActivity(
-                                    Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
-                                        .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120),
-                                )
-                            }
-                        }) { Text("Yeni eşleştir") }
-                    }
-                    HidState.STARTING -> {}
+                    HidState.READY -> OutlinedButton(onClick = onAdd) { Text("Cihaz ekle") }
+                    else -> {}
                 }
             }
-            if (status.state == HidState.READY) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Yeni eşleştirme: \"Yeni eşleştir\"e basın, sonra bilgisayarda Bluetooth ayarlarından " +
-                        "\"Cihaz ekle\" ile telefonunuzu seçin. Windows onu klavye olarak tanır. " +
-                        "Telefon bu bilgisayarla daha önce eşleştiyse önce bilgisayardan kaldırın.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            val servers by hub.commands.serverStatus.collectAsStateWithLifecycle()
-            if (servers.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                servers.toSortedMap().forEach { (name, text) ->
-                    Text("$name: $text", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                }
+        }
+    }
+}
+
+@Composable
+private fun MacroPane(hub: Hub, connected: Boolean, toast: (String) -> Unit) {
+    val saved by hub.store.state.collectAsStateWithLifecycle()
+    val runs by hub.engine.runs.collectAsStateWithLifecycle()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(saved.rows, key = { it.id }) { row ->
+            MacroRowCard(
+                row = row,
+                run = runs[row.id],
+                layout = hub.layout,
+                connected = connected,
+                store = hub.store,
+                onToggle = {
+                    if (hub.engine.isRunning(row.id)) hub.engine.stop(row.id)
+                    else if (!connected) toast("Önce bir cihaza bağlanın.")
+                    else if (row.steps.isEmpty()) toast("Bu satırda tuş yok.")
+                    else hub.engine.start(row.id)
+                },
+                onDelete = { hub.engine.stop(row.id); hub.store.removeRow(row.id) },
+            )
+        }
+        item {
+            OutlinedButton(onClick = { hub.store.addRow() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Makro satırı ekle")
             }
         }
     }

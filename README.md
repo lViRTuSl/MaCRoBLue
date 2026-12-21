@@ -1,27 +1,23 @@
 # MaCRoBLue
 
-Android telefonu bilgisayara **gerçek bir Bluetooth klavye** olarak bağlayan makro uygulaması. Bilgisayara hiçbir yazılım kurulmaz; Windows telefonu standart klavye olarak görür.
+Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth klavye + mouse + touchpad + uzaktan kumanda** olarak bağlayan uygulama. Karşı cihaza hiçbir yazılım kurulmaz; telefon standart bir Bluetooth klavye/mouse olarak görünür.
 
 ## Kurulum
 1. [Releases](../../releases) sayfasından son `MaCRoBLue-x.y.z.apk` dosyasını indirip kurun.
-2. Uygulamayı açın, Bluetooth ve bildirim izinlerini verin.
-3. **Yeni eşleştir**'e basın; bilgisayarda *Ayarlar → Bluetooth ve cihazlar → Cihaz ekle* ile telefonunuzu seçin.
-4. Sonraki açılışlarda uygulama son bilgisayara kendiliğinden bağlanır.
+2. Uygulamayı açın, Bluetooth ve bildirim izinlerini verin. Bluetooth kapalıysa uygulama açmayı ister.
+3. **Cihaz ekle**: yakındaki görünür cihazlar listelenir; birine dokunun, eşleşme isteğini iki tarafta onaylayın, bağlantı kendiliğinden kurulur.
 
 ## Kullanım
-- **Makro satırı ekle** ile yeni satır açın, **+ Tuş** ile tuşları sırayla ekleyin.
-- Tuşa dokunarak birleşik tuş (Ctrl/Shift/Alt…), özel bekleme, sıra değişikliği veya silme yapın.
-- **Zamanlama ve döngü** bölümünden bekleme, rastgele sapma, basılı tutma süresi ve tekrar sayısını ayarlayın.
-- Satırdaki ▶ yalnız o satırı, alttaki **Tümünü başlat** ise açık (anahtarı etkin) tüm satırları başlatır. Her satır kendi döngüsünde çalışır.
-- Uygulama kapalıyken bildirimden veya hızlı ayarlar kutucuğundan başlatıp durdurabilirsiniz.
+- **Cihaz şeridi (üstte, tablette yanda):** bağlanılan her cihaz profil olarak kaydedilir. Dokununca o cihaza geçer; basılı tutunca ad değiştir / bağlantıyı kes / kaldır. Her cihaz en son kullandığınız ekranla açılır.
+- **Kumanda:** yön tuşları, Tamam, geri, ana sayfa, menü, güç, ses, sessiz, kanal, oynat/duraklat, ileri/geri sar, önceki/sonraki, parlaklık, arama.
+- **Touchpad:** tek parmak imleç, dokun = tık, iki parmakla dokun = sağ tık, üç parmak = orta tık, iki parmak kaydırma, basılı tutup kaydır = sürükle; sağda kaydırma şeridi, altta sol/orta/sağ tuşlar.
+- **Klavye:** yazdığınız anında gönderilir; Ctrl/Shift/Alt/Win, özel tuşlar, F tuşları, hazır kısayollar ve telefon panosundaki metni yazma.
+- **Makro:** tuş dizilerini zamanlamayla tekrar tekrar çalıştırma.
+- Uygulama açıkken telefonun ses tuşları bağlı cihazın sesini değiştirir (Ayarlar'dan kapatılabilir).
+- Otomatik bağlanma: açılışta ve bağlantı koptuğunda son cihaza, olmazsa kayıtlı diğer cihazlara sırayla bağlanmayı dener.
+
+## Not
+Bu sürümle tuş tanımı değişti (medya tuşları eklendi). Önceden eşleşmiş bir cihazda medya tuşları çalışmazsa telefonu o cihazın Bluetooth listesinden kaldırıp yeniden eşleştirin.
 
 ## Gereksinimler
-Android 9 veya üzeri, Bluetooth klavye (HID Device) profilini destekleyen bir telefon (Pixel cihazlar destekler).
-
-## Komut protokolü
-
-Başka bir programdan veya yapay zekâdan TCP / Bluetooth seri bağlantıyla tuş ve fare komutu göndermek için: [docs/AI_KOMUT_PROTOKOLU.md](docs/AI_KOMUT_PROTOKOLU.md)
-
-## ESP32 sürümü
-
-Telefon yerine ESP32 DevKit V1 kullanmak için tarayıcıdan tek tıkla yükleme: https://lvirtusl.github.io/MaCRoBLue/ (kaynak: `esp32/`).
+Android 9 veya üzeri, Bluetooth HID Device profilini destekleyen bir telefon (Pixel cihazlar destekler).

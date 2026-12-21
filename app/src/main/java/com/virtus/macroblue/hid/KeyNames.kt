@@ -1,7 +1,5 @@
-package com.virtus.macroblue.remote
+package com.virtus.macroblue.hid
 
-import com.virtus.macroblue.hid.HostLayout
-import com.virtus.macroblue.hid.Mod
 
 /** Tuş + değiştirici birleşimi (HID usage kodu ve değiştirici maskesi). */
 data class Stroke(val usage: Int, val mods: Int = 0)

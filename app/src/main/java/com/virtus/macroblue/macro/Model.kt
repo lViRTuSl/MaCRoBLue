@@ -33,6 +33,18 @@ data class MacroRow(
     val enabled: Boolean = true,
 )
 
+/** Daha önce bağlanılan cihazın profili: adı, türü ve en son kullanılan ekran. */
+@Serializable
+data class SavedDevice(
+    val address: String,
+    val name: String,
+    /** DeviceKind adı: COMPUTER, TV, PHONE, OTHER. */
+    val kind: String = "OTHER",
+    val lastUsed: Long = 0,
+    /** Bu cihazda en son açık olan sekme (0 kumanda, 1 touchpad, 2 klavye, 3 makro). */
+    val tab: Int = -1,
+)
+
 @Serializable
 data class AppSettings(
     val hostLayout: String = "TR_Q",
@@ -40,18 +52,17 @@ data class AppSettings(
     val lastHost: String? = null,
     val startDelaySec: Int = 3,
     val autoUpdateCheck: Boolean = true,
-    /** Komut sunucusu (TCP, yerel ağ). */
-    val tcpServer: Boolean = true,
-    val tcpPort: Int = 5577,
-    /** Komut sunucusu (Bluetooth seri / RFCOMM). */
-    val btServer: Boolean = true,
-    /** Komutlar için erişim anahtarı; boşsa ilk açılışta üretilir. */
-    val token: String = "",
-    /** Bilgisayar ekran çözünürlüğü (MOVE piksel koordinatları için). */
-    val screenW: Int = 1920,
-    val screenH: Int = 1080,
-    /** TYPE komutunda karakterler arası bekleme (ms). */
-    val typeDelayMs: Int = 15,
+    /** Touchpad imleç hızı ve kaydırma hızı (çarpan). */
+    val touchSpeed: Float = 1.6f,
+    val scrollSpeed: Float = 1.0f,
+    /** Doğal kaydırma: parmak yukarı = içerik yukarı. */
+    val naturalScroll: Boolean = false,
+    /** Uygulama açıkken telefonun ses tuşları bağlı cihazın sesini değiştirir. */
+    val volumeKeys: Boolean = true,
+    /** Açılan sekme: 0 kumanda, 1 touchpad, 2 klavye, 3 makro. */
+    val tab: Int = 1,
+    /** Kayıtlı cihaz profilleri (en son kullanılan önce). */
+    val devices: List<SavedDevice> = emptyList(),
 )
 
 @Serializable

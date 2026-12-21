@@ -7,6 +7,7 @@ import com.virtus.macroblue.hid.HidKeyboard
 import com.virtus.macroblue.hid.HidState
 import com.virtus.macroblue.hid.HostLayout
 import com.virtus.macroblue.macro.MacroEngine
+import com.virtus.macroblue.macro.SavedDevice
 import com.virtus.macroblue.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,30 +33,58 @@ class Hub(context: Context) {
     val keyboard = HidKeyboard(context)
     val engine = MacroEngine(keyboard) { id -> store.state.value.rows.firstOrNull { it.id == id } }
     val updater = Updater(context)
-    /** Dış komut alıcıları için giriş noktası (Wi-Fi / Bluetooth, sonraki sürümler). */
-    val commands = com.virtus.macroblue.remote.CommandRouter(this)
 
     /** Ön plan hizmetinin çalışıp çalışmadığı. */
     val serviceRunning = MutableStateFlow(false)
 
     init {
-        keyboard.onHostConnected = { addr ->
-            if (store.state.value.settings.lastHost != addr) store.updateSettings { it.copy(lastHost = addr) }
-        }
+        keyboard.onHostConnected = { addr -> rememberDevice(addr) }
         keyboard.selectedAddress = { store.state.value.settings.lastHost }
         keyboard.onHostDisconnected = { engine.stopAll() }
         keyboard.autoConnectAddress = {
             store.state.value.settings.let { if (it.autoReconnect) it.lastHost else null }
         }
+        keyboard.autoConnectEnabled = { store.state.value.settings.autoReconnect }
+        keyboard.savedAddresses = { store.state.value.settings.devices.map { it.address } }
     }
 
-    /** Ayarlara göre komut sunucularını (TCP / Bluetooth seri) açar ya da kapatır. */
-    fun applyServers(context: Context, enabled: Boolean) {
-        commands.stopAll()
-        if (!enabled) return
-        val s = store.state.value.settings
-        if (s.tcpServer) commands.register(com.virtus.macroblue.remote.TcpCommandServer(s.tcpPort))
-        if (s.btServer && keyboard.hasPermission()) commands.register(com.virtus.macroblue.remote.BtCommandServer(context.applicationContext))
+    /** Klavye ekranından yazılan metni sırayla gönderir. */
+    val typer = com.virtus.macroblue.hid.Typer(keyboard) { layout }
+    val discovery = com.virtus.macroblue.hid.Discovery(context, keyboard)
+
+    /** Bağlanılan cihazı profil olarak kaydeder; bu cihazda en son açık olan sekmeye geçer. */
+    private fun rememberDevice(addr: String) {
+        val bonded = keyboard.bondedHosts().firstOrNull { it.address == addr }
+        val name = keyboard.status.value.hostName ?: bonded?.name ?: addr
+        store.updateSettings { st ->
+            val old = st.devices.firstOrNull { it.address == addr }
+            val dev = SavedDevice(
+                address = addr,
+                name = old?.name ?: name,
+                kind = bonded?.kind?.name ?: old?.kind ?: "OTHER",
+                lastUsed = System.currentTimeMillis(),
+                tab = old?.tab ?: -1,
+            )
+            st.copy(
+                lastHost = addr,
+                devices = (listOf(dev) + st.devices.filterNot { it.address == addr }).take(20),
+                tab = if (dev.tab >= 0) dev.tab else st.tab,
+            )
+        }
+    }
+
+    /** Sekme değişince hem genel ayarı hem bağlı cihazın profilini günceller. */
+    fun setTab(t: Int) = store.updateSettings { st ->
+        val cur = keyboard.status.value.hostAddress.takeIf { isConnected }
+        st.copy(tab = t, devices = st.devices.map { if (it.address == cur) it.copy(tab = t) else it })
+    }
+
+    fun renameDevice(addr: String, name: String) = store.updateSettings { st ->
+        st.copy(devices = st.devices.map { if (it.address == addr) it.copy(name = name.ifBlank { it.name }) else it })
+    }
+
+    fun forgetDevice(addr: String) = store.updateSettings { st ->
+        st.copy(devices = st.devices.filterNot { it.address == addr }, lastHost = st.lastHost.takeIf { it != addr })
     }
 
     val layout: HostLayout
@@ -70,11 +99,4 @@ class Hub(context: Context) {
         val ids = s.rows.filter { it.enabled && it.steps.isNotEmpty() }.map { it.id }
         return engine.startAll(ids, s.settings.startDelaySec)
     }
-}
-
-/** 12 karakterlik rastgele erişim anahtarı (karışmayan harf ve rakamlar). */
-fun newToken(): String {
-    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
-    val rnd = java.security.SecureRandom()
-    return (1..12).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
 }

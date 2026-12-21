@@ -46,8 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.width
-import com.virtus.macroblue.macro.AppSettings
-import com.virtus.macroblue.remote.TcpCommandServer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +73,13 @@ fun SettingsSheet(hub: Hub, activity: MainActivity, onDismiss: () -> Unit, toast
                 }
             }
             HorizontalDivider()
-            SwitchRow("Son bilgisayara otomatik bağlan", s.autoReconnect) { v -> hub.store.updateSettings { it.copy(autoReconnect = v) } }
+            SwitchRow("Otomatik bağlan (son cihaz, sonra kayıtlı cihazlar)", s.autoReconnect) { v -> hub.store.updateSettings { it.copy(autoReconnect = v) } }
+            SwitchRow("Telefonun ses tuşları bağlı cihazın sesini değiştirsin", s.volumeKeys) { v -> hub.store.updateSettings { it.copy(volumeKeys = v) } }
+            HorizontalDivider()
+            Text("Touchpad", style = MaterialTheme.typography.labelLarge)
+            SliderRow("İmleç hızı", s.touchSpeed, 0.5f..4f) { v -> hub.store.updateSettings { it.copy(touchSpeed = v) } }
+            SliderRow("Kaydırma hızı", s.scrollSpeed, 0.3f..3f) { v -> hub.store.updateSettings { it.copy(scrollSpeed = v) } }
+            SwitchRow("Doğal kaydırma (içerik parmakla birlikte)", s.naturalScroll) { v -> hub.store.updateSettings { it.copy(naturalScroll = v) } }
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("\"Tümünü başlat\" geri sayımı", modifier = Modifier.weight(1f))
@@ -86,8 +90,6 @@ fun SettingsSheet(hub: Hub, activity: MainActivity, onDismiss: () -> Unit, toast
                     onValueChange = { v -> hub.store.updateSettings { it.copy(startDelaySec = v.roundToInt()) } },
                 )
             }
-            HorizontalDivider()
-            CommandServerSection(hub, s, toast)
             HorizontalDivider()
             Text("Yedekleme", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,43 +141,12 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-private fun CommandServerSection(hub: Hub, s: AppSettings, toast: (String) -> Unit) {
-    val ctx = LocalContext.current
-    Text("Komut sunucusu", style = MaterialTheme.typography.labelLarge)
-    Text(
-        "Başka bir uygulama ya da yapay zekâ, yerel ağdan (TCP) veya Bluetooth seri bağlantıdan komut göndererek " +
-            "tuşlara bastırabilir ve fareyi kullanabilir.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    SwitchRow("TCP sunucusu (yalnız yerel ağ)", s.tcpServer) { v -> hub.store.updateSettings { it.copy(tcpServer = v) } }
-    if (s.tcpServer) {
-        val ips = remember(s.tcpServer) { TcpCommandServer.localAddresses() }
-        Text(
-            if (ips.isEmpty()) "Wi-Fi'ye bağlı değil. Port: ${s.tcpPort}" else ips.joinToString("  ") { "$it:${s.tcpPort}" },
-            fontWeight = FontWeight.SemiBold,
-        )
+private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, modifier = Modifier.weight(1f))
+            Text("%.1f×".format(value), fontWeight = FontWeight.SemiBold)
+        }
+        Slider(value = value, valueRange = range, onValueChange = { onChange((it * 10).roundToInt() / 10f) })
     }
-    SwitchRow("Bluetooth seri sunucu (SPP)", s.btServer) { v -> hub.store.updateSettings { it.copy(btServer = v) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        NumberField("Port", s.tcpPort, 1024..65535, Modifier.weight(1f)) { v -> hub.store.updateSettings { it.copy(tcpPort = v) } }
-        NumberField("Ekran genişliği", s.screenW, 1..20000, Modifier.weight(1f)) { v -> hub.store.updateSettings { it.copy(screenW = v) } }
-        NumberField("Yükseklik", s.screenH, 1..20000, Modifier.weight(1f)) { v -> hub.store.updateSettings { it.copy(screenH = v) } }
-    }
-}
-
-@Composable
-private fun NumberField(label: String, value: Int, range: IntRange, modifier: Modifier, onValid: (Int) -> Unit) {
-    var text by remember(value) { mutableStateOf(value.toString()) }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { t ->
-            text = t.filter { it.isDigit() }.take(5)
-            text.toIntOrNull()?.takeIf { it in range }?.let { if (it != value) onValid(it) }
-        },
-        label = { Text(label, maxLines = 1) },
-        singleLine = true,
-        isError = text.toIntOrNull()?.let { it !in range } ?: true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier,
-    )
 }

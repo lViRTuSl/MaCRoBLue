@@ -23,7 +23,6 @@ import com.virtus.macroblue.hub
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Uygulama arka plandayken Bluetooth klavye bağlantısını ve makroları canlı tutar. */
@@ -61,15 +60,6 @@ class MacroService : Service() {
             this, btReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED,
         )
         hub.keyboard.start()
-        servers = hub.scope.launch {
-            hub.store.state.map { Triple(it.settings.tcpServer, it.settings.tcpPort, it.settings.btServer) }
-                .distinctUntilChanged()
-                .collect { (tcp, _, bt) ->
-                    hub.applyServers(this@MacroService, true)
-                    setWifiLock(tcp)
-                    setWakeLock(tcp || bt)
-                }
-        }
         updates = hub.scope.launch {
             while (true) {
                 if (hub.store.state.value.settings.autoUpdateCheck) {
@@ -83,7 +73,7 @@ class MacroService : Service() {
                 .distinctUntilChanged()
                 .collect { (st, running, cd) ->
                     val title = when (st.state) {
-                        HidState.CONNECTED -> "Bağlı: ${st.hostName ?: "bilgisayar"}"
+                        HidState.CONNECTED -> "Bağlı: ${st.hostName ?: "cihaz"}"
                         HidState.CONNECTING -> "Bağlanıyor…"
                         HidState.READY -> "Bağlantı bekleniyor"
                         HidState.BT_DISABLED -> "Bluetooth kapalı"
@@ -92,7 +82,7 @@ class MacroService : Service() {
                     val text = when {
                         cd > 0 -> "Makrolar $cd sn içinde başlıyor"
                         running > 0 -> "$running makro çalışıyor"
-                        else -> "Makrolar durduruldu"
+                        else -> "Klavye, mouse ve kumanda hazır"
                     }
                     getSystemService(NotificationManager::class.java)
                         .notify(NOTIF_ID, build(title, text, running > 0 || cd > 0))
@@ -109,7 +99,6 @@ class MacroService : Service() {
         return START_STICKY
     }
 
-    private var servers: kotlinx.coroutines.Job? = null
     private var updates: kotlinx.coroutines.Job? = null
 
     /** Güncelleme indirildi: dokununca uygulama açılır ve kurulum ekranı gelir. */
@@ -127,34 +116,8 @@ class MacroService : Service() {
             .build()
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID + 1, n)
     }
-    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
-
-    private var wakeLock: android.os.PowerManager.WakeLock? = null
-
-    /** Ekran kapalıyken de sunucular yanıt versin diye işlemciyi uyanık tut. */
-    private fun setWakeLock(on: Boolean) {
-        if (on && wakeLock == null) {
-            wakeLock = runCatching {
-                getSystemService(android.os.PowerManager::class.java)
-                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MaCRoBLue:server")
-                    .apply { setReferenceCounted(false); acquire() }
-            }.getOrNull()
-        } else if (!on) { runCatching { wakeLock?.release() }; wakeLock = null }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun setWifiLock(on: Boolean) {
-        if (on && wifiLock == null) {
-            wifiLock = runCatching {
-                applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
-                    .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "MaCRoBLue:tcp")
-                    .apply { setReferenceCounted(false); acquire() }
-            }.getOrNull()
-        } else if (!on) { runCatching { wifiLock?.release() }; wifiLock = null }
-    }
-
     private fun quit() {
-        updates?.cancel(); servers?.cancel(); hub.applyServers(this, false); setWifiLock(false); setWakeLock(false)
+        updates?.cancel()
         hub.engine.stopAll()
         hub.keyboard.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -163,7 +126,7 @@ class MacroService : Service() {
 
     override fun onDestroy() {
         observer?.cancel()
-        updates?.cancel(); servers?.cancel(); hub.applyServers(this, false); setWifiLock(false); setWakeLock(false)
+        updates?.cancel()
         runCatching { unregisterReceiver(btReceiver) }
         hub.engine.stopAll()
         hub.serviceRunning.value = false
