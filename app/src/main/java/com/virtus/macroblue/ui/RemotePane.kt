@@ -1,5 +1,12 @@
 package com.virtus.macroblue.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,66 +56,104 @@ object Media {
     const val FORWARD = 0x225
 }
 
-/** Uzaktan kumanda: yön tuşları, Tamam, geri, ana sayfa, ses, kanal ve medya tuşları. */
+/** Uzaktan kumanda: üstte sistem tuşları, ortada yön halkası, altında ses/kanal rocker'ları ve medya tuşları. */
 @Composable
 fun RemotePane(hub: Hub) {
     val kb = hub.keyboard
-
+    val c = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            M(kb, "Güç", Icons.Default.PowerSettingsNew, Media.POWER)
-            M(kb, "Ana sayfa", Icons.Default.Home, Media.HOME)
-            M(kb, "Geri", Icons.Default.ArrowBack, Media.BACK)
-            M(kb, "Menü", Icons.Default.Menu, Media.MENU)
-        }
-        // Yön tuşları ve Tamam
-        Box(Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).padding(4.dp)) {
-            val c = MaterialTheme.colorScheme
-            K(kb, Modifier.align(Alignment.TopCenter).size(84.dp), null, Icons.Default.KeyboardArrowUp, 0x52)
-            K(kb, Modifier.align(Alignment.BottomCenter).size(84.dp), null, Icons.Default.KeyboardArrowDown, 0x51)
-            K(kb, Modifier.align(Alignment.CenterStart).size(84.dp), null, Icons.Default.KeyboardArrowLeft, 0x50)
-            K(kb, Modifier.align(Alignment.CenterEnd).size(84.dp), null, Icons.Default.KeyboardArrowRight, 0x4F)
-            HoldKey(
-                Modifier.align(Alignment.Center).size(104.dp), "Tamam", null, CircleShape,
-                container = c.primary, content = c.onPrimary,
-                onDown = { kb.press(0x28, 0) }, onUp = { kb.release(0x28, 0) },
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            M(kb, "Ses −", Icons.Default.VolumeDown, Media.VOL_DOWN)
-            M(kb, "Sessiz", Icons.Default.VolumeOff, Media.MUTE)
-            M(kb, "Ses +", Icons.Default.VolumeUp, Media.VOL_UP)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            M(kb, "Kanal −", Icons.Default.ExpandMore, Media.CH_DOWN)
-            M(kb, "Oynat / Duraklat", Icons.Default.PlayArrow, Media.PLAY_PAUSE)
-            M(kb, "Kanal +", Icons.Default.ExpandLess, Media.CH_UP)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            M(kb, "Geri sar", Icons.Default.FastRewind, Media.REWIND)
-            M(kb, "Önceki", Icons.Default.SkipPrevious, Media.PREV)
-            M(kb, "Durdur", Icons.Default.Stop, Media.STOP)
-            M(kb, "Sonraki", Icons.Default.SkipNext, Media.NEXT)
-            M(kb, "İleri sar", Icons.Default.FastForward, Media.FFWD)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            K(kb, Modifier.weight(1f).height(56.dp), "Esc", null, 0x29)
-            K(kb, Modifier.weight(1f).height(56.dp), "Tab", null, 0x2B)
-            M(kb, "Ara", Icons.Default.Search, Media.SEARCH)
-            M(kb, "Parlaklık −", Icons.Default.BrightnessLow, Media.BRIGHT_DOWN)
-            M(kb, "Parlaklık +", Icons.Default.BrightnessHigh, Media.BRIGHT_UP)
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HoldKey(Modifier.weight(1f).height(60.dp), "Güç", Icons.Default.PowerSettingsNew,
+                    container = c.errorContainer, content = c.onErrorContainer,
+                    onDown = { kb.consumer(Media.POWER, true) }, onUp = { kb.consumer(Media.POWER, false) })
+                M(kb, "Ana sayfa", Icons.Default.Home, Media.HOME)
+                M(kb, "Geri", Icons.Default.ArrowBack, Media.BACK)
+                M(kb, "Menü", Icons.Default.Menu, Media.MENU)
+            }
+
+            // Yön halkası ve Tamam
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f)
+                    .clip(CircleShape).background(c.surfaceContainerHigh),
+            ) {
+                val arrow = Modifier.size(88.dp)
+                K(kb, Modifier.align(Alignment.TopCenter).then(arrow), null, Icons.Default.KeyboardArrowUp, 0x52, CircleShape)
+                K(kb, Modifier.align(Alignment.BottomCenter).then(arrow), null, Icons.Default.KeyboardArrowDown, 0x51, CircleShape)
+                K(kb, Modifier.align(Alignment.CenterStart).then(arrow), null, Icons.Default.KeyboardArrowLeft, 0x50, CircleShape)
+                K(kb, Modifier.align(Alignment.CenterEnd).then(arrow), null, Icons.Default.KeyboardArrowRight, 0x4F, CircleShape)
+                HoldKey(
+                    Modifier.align(Alignment.Center).size(108.dp), "Tamam", null, CircleShape,
+                    container = c.primary, content = c.onPrimary,
+                    onDown = { kb.press(0x28, 0) }, onUp = { kb.release(0x28, 0) },
+                )
+            }
+
+            // Ses ve kanal: kumandadaki gibi dikey rocker'lar, ortada oynat/duraklat
+            Row(Modifier.fillMaxWidth().height(196.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Rocker(kb, Modifier.weight(1f), "SES", Media.VOL_UP, Icons.Default.Add, Media.VOL_DOWN, Icons.Default.Remove)
+                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HoldKey(Modifier.weight(1.3f).fillMaxWidth(), "Oynat / Duraklat", Icons.Default.PlayArrow,
+                        container = c.secondaryContainer, content = c.onSecondaryContainer,
+                        onDown = { kb.consumer(Media.PLAY_PAUSE, true) }, onUp = { kb.consumer(Media.PLAY_PAUSE, false) })
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        M(kb, "Sessiz", Icons.Default.VolumeOff, Media.MUTE, Modifier.fillMaxHeight())
+                        M(kb, "Durdur", Icons.Default.Stop, Media.STOP, Modifier.fillMaxHeight())
+                    }
+                }
+                Rocker(kb, Modifier.weight(1f), "KANAL", Media.CH_UP, Icons.Default.KeyboardArrowUp, Media.CH_DOWN, Icons.Default.KeyboardArrowDown)
+            }
+
+            Section("Medya")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                M(kb, "Geri sar", Icons.Default.FastRewind, Media.REWIND)
+                M(kb, "Önceki", Icons.Default.SkipPrevious, Media.PREV)
+                M(kb, "Sonraki", Icons.Default.SkipNext, Media.NEXT)
+                M(kb, "İleri sar", Icons.Default.FastForward, Media.FFWD)
+            }
+            Section("Diğer")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                K(kb, Modifier.weight(1f).height(56.dp), "Esc", null, 0x29)
+                K(kb, Modifier.weight(1f).height(56.dp), "Tab", null, 0x2B)
+                M(kb, "Ara", Icons.Default.Search, Media.SEARCH, Modifier.height(56.dp))
+                M(kb, "Işık −", Icons.Default.BrightnessLow, Media.BRIGHT_DOWN, Modifier.height(56.dp))
+                M(kb, "Işık +", Icons.Default.BrightnessHigh, Media.BRIGHT_UP, Modifier.height(56.dp))
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun RowScope.M(kb: HidKeyboard, label: String, icon: ImageVector?, usage: Int) =
-    HoldKey(Modifier.weight(1f).height(64.dp), label, icon, onDown = { kb.consumer(usage, true) }, onUp = { kb.consumer(usage, false) })
+private fun Section(title: String) =
+    Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+
+/** Dikey çift tuş (üst/alt), ortada etiket: ses ve kanal için. */
+@Composable
+private fun Rocker(kb: HidKeyboard, modifier: Modifier, title: String, up: Int, upIcon: ImageVector, down: Int, downIcon: ImageVector) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(c.surfaceContainerHighest),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        HoldKey(Modifier.weight(1f).fillMaxWidth(), null, upIcon, RoundedCornerShape(28.dp), container = Color.Transparent,
+            onDown = { kb.consumer(up, true) }, onUp = { kb.consumer(up, false) })
+        Text(title, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        HoldKey(Modifier.weight(1f).fillMaxWidth(), null, downIcon, RoundedCornerShape(28.dp), container = Color.Transparent,
+            onDown = { kb.consumer(down, true) }, onUp = { kb.consumer(down, false) })
+    }
+}
 
 @Composable
-private fun K(kb: HidKeyboard, modifier: Modifier, label: String?, icon: ImageVector?, usage: Int) =
-    HoldKey(modifier, label, icon, onDown = { kb.press(usage, 0) }, onUp = { kb.release(usage, 0) })
+private fun RowScope.M(kb: HidKeyboard, label: String, icon: ImageVector?, usage: Int, extra: Modifier = Modifier.height(64.dp)) =
+    HoldKey(Modifier.weight(1f).then(extra), label, icon, onDown = { kb.consumer(usage, true) }, onUp = { kb.consumer(usage, false) })
+
+@Composable
+private fun K(kb: HidKeyboard, modifier: Modifier, label: String?, icon: ImageVector?, usage: Int,
+              shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp)) =
+    HoldKey(modifier, label, icon, shape, container = if (shape == CircleShape) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest,
+        onDown = { kb.press(usage, 0) }, onUp = { kb.release(usage, 0) })

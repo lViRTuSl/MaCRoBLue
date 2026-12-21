@@ -18,6 +18,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +55,10 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
     val kb = hub.keyboard
     val haptic = LocalHapticFeedback.current
     val s by rememberUpdatedState(settings)
+    // Dokunma noktaları ve sürükleme durumu: parmakların altında halka çizilir.
+    var touches by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var dragMode by remember { mutableStateOf(false) }
+    val ring = MaterialTheme.colorScheme.primary
 
     fun click(mask: Int) {
         hub.scope.launch {
@@ -58,6 +71,17 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
             Box(
                 Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .drawBehind {
+                        // Hafif ızgara ve parmak halkaları
+                        val step = 32.dp.toPx()
+                        val grid = ring.copy(alpha = 0.06f)
+                        var x = step; while (x < size.width) { drawLine(grid, Offset(x, 0f), Offset(x, size.height)); x += step }
+                        var y = step; while (y < size.height) { drawLine(grid, Offset(0f, y), Offset(size.width, y)); y += step }
+                        touches.forEach { p ->
+                            drawCircle(ring.copy(alpha = if (dragMode) 0.45f else 0.25f), 34.dp.toPx(), p)
+                            drawCircle(ring, 34.dp.toPx(), p, style = Stroke(2.dp.toPx()))
+                        }
+                    }
                     .pointerInput(Unit) {
                         val dens = density
                         awaitEachGesture {
@@ -72,7 +96,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                                 // Hareket etmeden 450 ms basılı tutulursa sürükleme modu (sol tuş basılı).
                                 val waitMs = 450L - (lastT - t0)
                                 if (!dragging && maxPointers == 1 && travel < 12f * dens && waitMs <= 0) {
-                                    dragging = true
+                                    dragging = true; dragMode = true
                                     kb.mouseButton(1, true)
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
@@ -80,7 +104,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                                 if (!dragging && maxPointers == 1 && travel < 12f * dens && waitMs > 0) {
                                     got = withTimeoutOrNull(waitMs) { awaitPointerEvent() }
                                     if (got == null) {
-                                        dragging = true
+                                        dragging = true; dragMode = true
                                         kb.mouseButton(1, true)
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
@@ -88,6 +112,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                                 val ev: PointerEvent = got ?: awaitPointerEvent()
                                 ev.changes.firstOrNull()?.let { lastT = it.uptimeMillis }
                                 val pressed = ev.changes.filter { it.pressed }
+                                touches = pressed.map { it.position }
                                 if (pressed.isEmpty()) break
                                 maxPointers = max(maxPointers, pressed.size)
                                 var dx = 0f; var dy = 0f
@@ -110,6 +135,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                                 }
                                 ev.changes.forEach { it.consume() }
                             }
+                            touches = emptyList(); dragMode = false
                             if (dragging) kb.mouseButton(1, false)
                             else if (travel < 12f * dens) {
                                 if (maxPointers >= 3) click(4) else if (maxPointers == 2) click(2) else click(1)
@@ -119,7 +145,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                if (touches.isEmpty()) Text(
                     "Kaydır: imleç\nDokun: tık · İki parmak dokun: sağ tık\nİki parmak kaydır: kaydırma\nBasılı tut ve kaydır: sürükle",
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
@@ -146,7 +172,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                         }
                     },
                 contentAlignment = Alignment.Center,
-            ) { Text("⇕", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) { Icon(Icons.Default.UnfoldMore, "Kaydır", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HoldKey(Modifier.weight(2f).fillMaxSize(), "Sol", null, onDown = { kb.mouseButton(1, true) }, onUp = { kb.mouseButton(1, false) })

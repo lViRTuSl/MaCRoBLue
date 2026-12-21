@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Button
@@ -90,6 +92,11 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
     val connected = status.state == HidState.CONNECTED
     val active = runs.isNotEmpty() || countdown > 0
 
+    val pager = rememberPagerState(initialPage = tab) { TABS.size }
+    // Sekme ayarı (ör. cihaz profiline geçince) değişirse sayfayı çevir; kaydırılınca ayarı güncelle.
+    LaunchedEffect(tab) { if (pager.currentPage != tab) pager.animateScrollToPage(tab) }
+    LaunchedEffect(pager.settledPage) { if (pager.settledPage != tab) hub.setTab(pager.settledPage) }
+
     fun toast(msg: String) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) }
 
     // Bluetooth kapalıysa açılışta bir kez açmayı iste; hiç cihaz yoksa ekleme penceresini bir kez aç.
@@ -125,12 +132,12 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
             bottomBar = {
                 if (!wide) NavigationBar {
                     TABS.forEachIndexed { i, (label, icon) ->
-                        NavigationBarItem(selected = tab == i, onClick = { hub.setTab(i) }, icon = { Icon(icon, null) }, label = { Text(label) })
+                        NavigationBarItem(selected = pager.targetPage == i, onClick = { scope.launch { pager.animateScrollToPage(i) } }, icon = { Icon(icon, null) }, label = { Text(label) })
                     }
                 }
             },
             floatingActionButton = {
-                if (tab == 3) {
+                if (pager.currentPage == 3) {
                     val color by animateColorAsState(
                         if (active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, label = "fab",
                     )
@@ -152,7 +159,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
                 if (wide) {
                     NavigationRail {
                         TABS.forEachIndexed { i, (label, icon) ->
-                            NavigationRailItem(selected = tab == i, onClick = { hub.setTab(i) }, icon = { Icon(icon, null) }, label = { Text(label) })
+                            NavigationRailItem(selected = pager.targetPage == i, onClick = { scope.launch { pager.animateScrollToPage(i) } }, icon = { Icon(icon, null) }, label = { Text(label) })
                         }
                     }
                     DeviceStrip(hub, s.devices, status, vertical = true) { showAdd = true }
@@ -160,8 +167,14 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
                 Column(Modifier.weight(1f).fillMaxSize()) {
                     StatusBanner(hub, activity, status) { showAdd = true }
                     UpdateBanner(hub, update)
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        when (tab) {
+                    // Sekmeler arasında kaydırarak geçiş; touchpad sayfasında kaydırma touchpad'e ait olduğu için kapalı.
+                    HorizontalPager(
+                        state = pager,
+                        userScrollEnabled = pager.currentPage != 1,
+                        beyondViewportPageCount = 1,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    ) { page ->
+                        when (page) {
                             0 -> RemotePane(hub)
                             1 -> TouchpadPane(hub, s)
                             2 -> KeyboardPane(hub)

@@ -169,8 +169,12 @@ class HidKeyboard(private val context: Context) {
             .sortedWith(compareBy({ it.kind.ordinal }, { it.name.lowercase() }))
     } catch (_: SecurityException) { emptyList() }
 
+    /** Kullanıcı bir cihaz seçti (otomatik bağlanma bundan sonra yalnız bu cihaza yapılır). */
+    var onSelect: (String) -> Unit = {}
+
     /** Kullanıcının seçtiği cihaza bağlan (otomatik bağlanmayı yeniden açar). */
     fun connect(address: String) {
+        onSelect(address)
         autoPaused = false
         autoIndex = 0
         connectInternal(address)
@@ -184,7 +188,13 @@ class HidKeyboard(private val context: Context) {
         val device = try { adapter?.getRemoteDevice(address) } catch (_: IllegalArgumentException) { null } ?: return
         if (device.bondState != BluetoothDevice.BOND_BONDED) { setState(HidState.READY, "Bu cihaz eşleşmiş değil."); return }
         // Başka bir cihaza bağlıysak önce onu bırak.
-        host?.let { if (it.address != address) { releaseAll(); try { h.disconnect(it) } catch (_: SecurityException) {} } }
+        host?.let {
+            if (it.address != address) {
+                releaseAll()
+                userDisconnect = true  // cihaz değiştirme: "bağlantı koptu" uyarısı gösterme
+                try { h.disconnect(it) } catch (_: SecurityException) {}
+            }
+        }
         pending = address
         setState(HidState.CONNECTING, null, deviceName(device), address)
         val ok = try { h.connect(device) } catch (_: SecurityException) { false }
