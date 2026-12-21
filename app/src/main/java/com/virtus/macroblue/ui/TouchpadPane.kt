@@ -26,6 +26,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +69,33 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
     var touches by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var dragMode by remember { mutableStateOf(false) }
     val ring = MaterialTheme.colorScheme.primary
+    var air by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    if (typing) QuickTypeSheet(hub) { typing = false }
+    val ctx = LocalContext.current
+    // Hava faresi: telefonu sağa sola / yukarı aşağı çevirerek imleci yürütür (jiroskop).
+    DisposableEffect(air) {
+        val sm = ctx.getSystemService(SensorManager::class.java)
+        val gyro = sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        var lastT = 0L
+        var ax = 0f; var ay = 0f
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                if (lastT == 0L) { lastT = e.timestamp; return }
+                val dt = (e.timestamp - lastT) / 1e9f
+                lastT = e.timestamp
+                val k = 700f * s.touchSpeed / 1.6f * dt
+                val gx = e.values[0].let { if (abs(it) < 0.03f) 0f else it }
+                val gz = e.values[2].let { if (abs(it) < 0.03f) 0f else it }
+                ax += -gz * k; ay += -gx * k
+                val x = ax.roundToInt(); val y = ay.roundToInt()
+                if (x != 0 || y != 0) { kb.mouseMove(x, y); ax -= x; ay -= y }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        if (air && gyro != null) sm.registerListener(l, gyro, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { sm?.unregisterListener(l) }
+    }
 
     fun click(mask: Int) {
         hub.scope.launch {
@@ -173,6 +210,11 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                     },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.UnfoldMore, "Kaydır", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = air, onClick = { air = !air }, label = { Text("Hava faresi") },
+                leadingIcon = { Icon(Icons.Default.ScreenRotation, null) })
+            AssistChip(onClick = { typing = true }, label = { Text("Yaz") }, leadingIcon = { Icon(Icons.Default.Keyboard, null) })
         }
         Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HoldKey(Modifier.weight(2f).fillMaxSize(), "Sol", null, onDown = { kb.mouseButton(1, true) }, onUp = { kb.mouseButton(1, false) })

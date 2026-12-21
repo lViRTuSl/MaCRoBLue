@@ -97,6 +97,13 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
     LaunchedEffect(tab) { if (pager.currentPage != tab) pager.animateScrollToPage(tab) }
     LaunchedEffect(pager.settledPage) { if (pager.settledPage != tab) hub.setTab(pager.settledPage) }
 
+    // Bağlıyken ekran kapanmasın (kumanda ve touchpad kullanılırken).
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(connected && s.keepScreenOn) {
+        view.keepScreenOn = connected && s.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+
     fun toast(msg: String) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) }
 
     // Bluetooth kapalıysa açılışta bir kez açmayı iste; hiç cihaz yoksa ekleme penceresini bir kez aç.
@@ -170,12 +177,12 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
                     // Sekmeler arasında kaydırarak geçiş; touchpad sayfasında kaydırma touchpad'e ait olduğu için kapalı.
                     HorizontalPager(
                         state = pager,
-                        userScrollEnabled = pager.currentPage != 1,
+                        userScrollEnabled = pager.currentPage != 1 && !(pager.currentPage == 0 && s.swipeRemote),
                         beyondViewportPageCount = 1,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) { page ->
                         when (page) {
-                            0 -> RemotePane(hub)
+                            0 -> RemotePane(hub, s.swipeRemote)
                             1 -> TouchpadPane(hub, s)
                             2 -> KeyboardPane(hub)
                             else -> MacroPane(hub, connected) { toast(it) }

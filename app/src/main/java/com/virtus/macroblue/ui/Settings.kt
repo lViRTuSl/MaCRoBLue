@@ -75,6 +75,7 @@ fun SettingsSheet(hub: Hub, activity: MainActivity, onDismiss: () -> Unit, toast
             HorizontalDivider()
             SwitchRow("Seçili cihaza otomatik bağlan", s.autoReconnect) { v -> hub.store.updateSettings { it.copy(autoReconnect = v) } }
             SwitchRow("Telefonun ses tuşları bağlı cihazın sesini değiştirsin", s.volumeKeys) { v -> hub.store.updateSettings { it.copy(volumeKeys = v) } }
+            SwitchRow("Bağlıyken ekran açık kalsın", s.keepScreenOn) { v -> hub.store.updateSettings { it.copy(keepScreenOn = v) } }
             HorizontalDivider()
             Text("Touchpad", style = MaterialTheme.typography.labelLarge)
             SliderRow("İmleç hızı", s.touchSpeed, 0.5f..4f) { v -> hub.store.updateSettings { it.copy(touchSpeed = v) } }

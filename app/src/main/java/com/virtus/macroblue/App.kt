@@ -65,7 +65,12 @@ class Hub(context: Context) {
                 name = old?.name ?: name,
                 kind = bonded?.kind?.name ?: old?.kind ?: "OTHER",
                 lastUsed = System.currentTimeMillis(),
-                tab = old?.tab ?: -1,
+                // İlk bağlantıda türe göre uygun ekran: TV'de kumanda, bilgisayarda touchpad.
+                tab = old?.tab ?: when (bonded?.kind) {
+                    com.virtus.macroblue.hid.DeviceKind.TV -> 0
+                    com.virtus.macroblue.hid.DeviceKind.COMPUTER -> 1
+                    else -> -1
+                },
             )
             st.copy(
                 lastHost = addr,

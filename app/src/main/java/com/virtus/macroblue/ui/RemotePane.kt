@@ -1,6 +1,20 @@
 package com.virtus.macroblue.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.abs
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,9 +72,11 @@ object Media {
 
 /** Uzaktan kumanda: üstte sistem tuşları, ortada yön halkası, altında ses/kanal rocker'ları ve medya tuşları. */
 @Composable
-fun RemotePane(hub: Hub) {
+fun RemotePane(hub: Hub, swipeMode: Boolean) {
     val kb = hub.keyboard
     val c = MaterialTheme.colorScheme
+    var typing by remember { mutableStateOf(false) }
+    if (typing) QuickTypeSheet(hub) { typing = false }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -75,8 +91,17 @@ fun RemotePane(hub: Hub) {
                 M(kb, "Menü", Icons.Default.Menu, Media.MENU)
             }
 
-            // Yön halkası ve Tamam
-            Box(
+            // Yön: tuş halkası ya da kaydırma alanı (TV kumandalarındaki gibi)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !swipeMode, onClick = { hub.store.updateSettings { it.copy(swipeRemote = false) } },
+                    label = { Text("Yön tuşları") }, leadingIcon = { Icon(Icons.Default.Gamepad, null) })
+                FilterChip(selected = swipeMode, onClick = { hub.store.updateSettings { it.copy(swipeRemote = true) } },
+                    label = { Text("Kaydırma") }, leadingIcon = { Icon(Icons.Default.Swipe, null) })
+                Spacer(Modifier.weight(1f))
+                AssistChip(onClick = { typing = true }, label = { Text("Yaz") }, leadingIcon = { Icon(Icons.Default.Keyboard, null) })
+            }
+            if (swipeMode) SwipePad(hub, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f))
+            else Box(
                 Modifier.align(Alignment.CenterHorizontally).widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f)
                     .clip(CircleShape).background(c.surfaceContainerHigh),
             ) {
@@ -157,3 +182,57 @@ private fun K(kb: HidKeyboard, modifier: Modifier, label: String?, icon: ImageVe
               shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp)) =
     HoldKey(modifier, label, icon, shape, container = if (shape == CircleShape) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest,
         onDown = { kb.press(usage, 0) }, onUp = { kb.release(usage, 0) })
+
+/** Kaydırma alanı: kaydırma yönünde yön tuşu (uzun kaydırmada tekrar), dokunma Tamam. */
+@Composable
+private fun SwipePad(hub: Hub, modifier: Modifier) {
+    val haptic = LocalHapticFeedback.current
+    val c = MaterialTheme.colorScheme
+    var last by remember { mutableStateOf<ImageVector?>(null) }
+    Box(
+        modifier.clip(RoundedCornerShape(36.dp)).background(c.surfaceContainerHigh)
+            .pointerInput(Unit) {
+                val step = 56.dp.toPx()
+                val slop = 12.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var acc = Offset.Zero
+                    var moved = false
+                    var sent = false
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) break
+                        acc += ch.position - ch.previousPosition
+                        if (acc.getDistance() > slop) moved = true
+                        if (abs(acc.x) >= step || abs(acc.y) >= step) {
+                            val horiz = abs(acc.x) > abs(acc.y)
+                            val (u, icon) = when {
+                                horiz && acc.x > 0 -> 0x4F to Icons.Default.KeyboardArrowRight
+                                horiz -> 0x50 to Icons.Default.KeyboardArrowLeft
+                                acc.y > 0 -> 0x51 to Icons.Default.KeyboardArrowDown
+                                else -> 0x52 to Icons.Default.KeyboardArrowUp
+                            }
+                            hub.typer.key(u)
+                            last = icon
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            acc = Offset.Zero
+                            sent = true
+                        }
+                        ch.consume()
+                    }
+                    if (!moved && !sent) {
+                        hub.typer.key(0x28)
+                        last = Icons.Default.RadioButtonChecked
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            last?.let { Icon(it, null, tint = c.primary, modifier = Modifier.size(56.dp)) }
+            Text("Kaydır: yön · Dokun: Tamam", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+    }
+}

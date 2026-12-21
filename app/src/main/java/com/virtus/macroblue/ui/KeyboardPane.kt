@@ -17,7 +17,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -99,16 +103,52 @@ fun KeyboardPane(hub: Hub) {
             AssistChip(onClick = { tap(0x46) }, label = { Text("PrtSc") })
             AssistChip(onClick = { tap(0x49) }, label = { Text("Insert") })
         }
-        Text("Kısayollar", style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(
-                "Kopyala" to (0x06 to Mod.LCTRL), "Yapıştır" to (0x19 to Mod.LCTRL), "Kes" to (0x1B to Mod.LCTRL),
-                "Geri al" to (0x1D to Mod.LCTRL), "Tümünü seç" to (0x04 to Mod.LCTRL), "Kaydet" to (0x16 to Mod.LCTRL),
-                "Alt+Tab" to (0x2B to Mod.LALT), "Pencereyi kapat" to (0x3D to Mod.LALT), "Masaüstü" to (0x07 to Mod.LGUI),
-                "Başlat" to (0 to Mod.LGUI), "Görev yöneticisi" to (0x29 to (Mod.LCTRL or Mod.LSHIFT)),
-                "Kilitle" to (0x0F to Mod.LGUI),
-            ).forEach { (l, k) -> AssistChip(onClick = { typer.key(k.first, k.second) }, label = { Text(l) }) }
+        var numpad by remember { mutableStateOf(false) }
+        var confirmOff by remember { mutableStateOf(false) }
+        ShortcutGroup("Düzenleme", listOf(
+            "Kopyala" to (0x06 to Mod.LCTRL), "Yapıştır" to (0x19 to Mod.LCTRL), "Kes" to (0x1B to Mod.LCTRL),
+            "Geri al" to (0x1D to Mod.LCTRL), "Yinele" to (0x1C to Mod.LCTRL), "Tümünü seç" to (0x04 to Mod.LCTRL),
+            "Kaydet" to (0x16 to Mod.LCTRL), "Bul" to (0x09 to Mod.LCTRL),
+        ), typer)
+        ShortcutGroup("Tarayıcı", listOf(
+            "Geri" to (0x50 to Mod.LALT), "İleri" to (0x4F to Mod.LALT), "Yenile" to (0x3E to 0),
+            "Yeni sekme" to (0x17 to Mod.LCTRL), "Sekmeyi kapat" to (0x1A to Mod.LCTRL),
+            "Sonraki sekme" to (0x2B to Mod.LCTRL), "Tam ekran" to (0x44 to 0), "Yakınlaştır" to (0x2E to Mod.LCTRL),
+            "Uzaklaştır" to (0x2D to Mod.LCTRL),
+        ), typer)
+        ShortcutGroup("Sunum", listOf(
+            "Başlat" to (0x3E to 0), "Sonraki" to (0x4E to 0), "Önceki" to (0x4B to 0),
+            "Siyah ekran" to (0x05 to 0), "Bitir" to (0x29 to 0),
+        ), typer)
+        ShortcutGroup("Pencere", listOf(
+            "Alt+Tab" to (0x2B to Mod.LALT), "Masaüstü" to (0x07 to Mod.LGUI), "Görev görünümü" to (0x2B to Mod.LGUI),
+            "Pencereyi kapat" to (0x3D to Mod.LALT), "Sola yasla" to (0x50 to Mod.LGUI), "Sağa yasla" to (0x4F to Mod.LGUI),
+            "Büyüt" to (0x52 to Mod.LGUI), "Başlat menüsü" to (0 to Mod.LGUI), "Dosya gezgini" to (0x08 to Mod.LGUI),
+            "Görev yöneticisi" to (0x29 to (Mod.LCTRL or Mod.LSHIFT)),
+        ), typer)
+        Text("Bilgisayar", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AssistChip(onClick = { typer.key(0x0F, Mod.LGUI) }, label = { Text("Kilitle") }, leadingIcon = { Icon(Icons.Default.Lock, null) })
+            AssistChip(onClick = { hub.scope.launch { kb.system(1, true); delay(60); kb.system(1, false) } },
+                label = { Text("Uyku") }, leadingIcon = { Icon(Icons.Default.Bedtime, null) })
+            AssistChip(onClick = { confirmOff = true }, label = { Text("Kapat") }, leadingIcon = { Icon(Icons.Default.PowerSettingsNew, null) })
+            FilterChip(selected = numpad, onClick = { numpad = !numpad }, label = { Text("Sayı tuşları") })
         }
+        if (numpad) {
+            listOf(listOf("7" to 0x5F, "8" to 0x60, "9" to 0x61, "/" to 0x54), listOf("4" to 0x5C, "5" to 0x5D, "6" to 0x5E, "*" to 0x55),
+                listOf("1" to 0x59, "2" to 0x5A, "3" to 0x5B, "-" to 0x56), listOf("0" to 0x62, "," to 0x63, "Enter" to 0x58, "+" to 0x57),
+            ).forEach { row -> KeyRow { row.forEach { (l, u) -> Key(l) { tap(u) } } } }
+        }
+        if (confirmOff) AlertDialog(
+            onDismissRequest = { confirmOff = false },
+            title = { Text("Bilgisayar kapatılsın mı?") },
+            text = { Text("Bağlı bilgisayara kapatma tuşu gönderilir; ne yapacağı bilgisayarın güç ayarına bağlıdır.") },
+            confirmButton = { TextButton(onClick = {
+                confirmOff = false
+                hub.scope.launch { kb.system(0, true); delay(60); kb.system(0, false) }
+            }) { Text("Kapat") } },
+            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Vazgeç") } },
+        )
         AssistChip(
             onClick = {
                 val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip
@@ -128,3 +168,11 @@ private fun KeyRow(content: @Composable RowScope.() -> Unit) =
 @Composable
 private fun RowScope.Key(label: String?, icon: ImageVector? = null, onTap: () -> Unit) =
     HoldKey(Modifier.weight(1f).fillMaxSize(), label, icon, onDown = onTap, onUp = {})
+
+@Composable
+private fun ShortcutGroup(title: String, items: List<Pair<String, Pair<Int, Int>>>, typer: com.virtus.macroblue.hid.Typer) {
+    Text(title, style = MaterialTheme.typography.labelLarge)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { (l, k) -> AssistChip(onClick = { typer.key(k.first, k.second) }, label = { Text(l) }) }
+    }
+}

@@ -257,6 +257,15 @@ class HidKeyboard(private val context: Context) {
         try { h.sendReport(d, Descriptor.CONSUMER_ID, r) } catch (e: Exception) { Log.w(TAG, "consumer", e); false }
     }
 
+    /** Sistem tuşu: 0 kapat, 1 uyku, 2 uyandır. */
+    @SuppressLint("MissingPermission")
+    fun system(bit: Int, down: Boolean): Boolean = synchronized(lock) {
+        val h = hid ?: return false
+        val d = host ?: return false
+        val r = byteArrayOf(if (down) (1 shl bit).toByte() else 0)
+        try { h.sendReport(d, Descriptor.SYSTEM_ID, r) } catch (e: Exception) { Log.w(TAG, "system", e); false }
+    }
+
     // ---- Fare ----
 
     enum class Pointer { REL, ABS }
@@ -316,17 +325,9 @@ class HidKeyboard(private val context: Context) {
         return try { h.sendReport(d, Descriptor.MOUSE_ID, r) } catch (e: Exception) { Log.w(TAG, "rel", e); false }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun sendAbs(wheel: Int): Boolean {
-        val h = hid ?: return false
-        val d = host ?: return false
-        val b = if (pointer == Pointer.ABS) mouseButtons else 0
-        val r = byteArrayOf(
-            b.toByte(), (absX and 0xFF).toByte(), (absX shr 8).toByte(),
-            (absY and 0xFF).toByte(), (absY shr 8).toByte(), wheel.coerceIn(-127, 127).toByte(),
-        )
-        return try { h.sendReport(d, Descriptor.ABS_ID, r) } catch (e: Exception) { Log.w(TAG, "abs", e); false }
-    }
+    /** Mutlak işaretçi raporu uyumluluk için kaldırıldı (TV, tablet ve iPad'lerde sorun çıkarıyordu). */
+    @Suppress("UNUSED_PARAMETER")
+    private fun sendAbs(wheel: Int): Boolean = true
 
     private fun currentReport(): ByteArray {
         val r = ByteArray(8)
@@ -426,7 +427,7 @@ class HidKeyboard(private val context: Context) {
                 if (type == BluetoothHidDevice.REPORT_TYPE_INPUT) {
                     when (id.toInt()) {
                         Descriptor.MOUSE_ID -> h.replyReport(device, type, id, ByteArray(5))
-                        Descriptor.ABS_ID -> h.replyReport(device, type, id, ByteArray(6))
+                        Descriptor.SYSTEM_ID -> h.replyReport(device, type, id, ByteArray(1))
                         Descriptor.CONSUMER_ID -> h.replyReport(device, type, id, ByteArray(2))
                         else -> h.replyReport(device, type, Descriptor.REPORT_ID.toByte(), synchronized(lock) { currentReport() })
                     }
@@ -465,6 +466,7 @@ private object Descriptor {
     const val MOUSE_ID = 2
     const val ABS_ID = 3
     const val CONSUMER_ID = 4
+    const val SYSTEM_ID = 5
 
     private fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
 
@@ -506,5 +508,14 @@ private object Descriptor {
         0xC0,
     )
 
-    val COMBO: ByteArray = KEYBOARD + MOUSE + ABS + CONSUMER
+    /** Sistem denetimi: kapat (bit0), uyku (bit1), uyandır (bit2). Report ID 5. */
+    private val SYSTEM: ByteArray = b(
+        0x05, 0x01, 0x09, 0x80, 0xA1, 0x01, 0x85, SYSTEM_ID,
+        0x19, 0x81, 0x29, 0x83, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03, 0x81, 0x02,
+        0x95, 0x05, 0x81, 0x01,
+        0xC0,
+    )
+
+    /** Klavye + göreli fare + medya + sistem: bilgisayar, TV, tablet ve telefonların hepsinin tanıdığı standart raporlar. */
+    val COMBO: ByteArray = KEYBOARD + MOUSE + CONSUMER + SYSTEM
 }

@@ -59,6 +59,10 @@ data class AppSettings(
     val naturalScroll: Boolean = false,
     /** Uygulama açıkken telefonun ses tuşları bağlı cihazın sesini değiştirir. */
     val volumeKeys: Boolean = true,
+    /** Bağlıyken ekran kapanmasın. */
+    val keepScreenOn: Boolean = true,
+    /** Kumanda yön alanı: false tuşlar, true kaydırma alanı (kaydır = yön, dokun = Tamam). */
+    val swipeRemote: Boolean = false,
     /** Açılan sekme: 0 kumanda, 1 touchpad, 2 klavye, 3 makro. */
     val tab: Int = 1,
     /** Kayıtlı cihaz profilleri (en son kullanılan önce). */
