@@ -111,7 +111,7 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
         val d = try { a.getRemoteDevice(address) } catch (_: IllegalArgumentException) { return false }
         return try {
             if (d.bondState == BluetoothDevice.BOND_BONDED) { keyboard.connect(address); true }
-            else { _pairing.value = address; d.createBond().also { if (!it) _pairing.value = null } }
+            else { _pairing.value = address; keyboard.allowNewHost(); d.createBond().also { if (!it) _pairing.value = null } }
         } catch (_: SecurityException) { false }
     }
 

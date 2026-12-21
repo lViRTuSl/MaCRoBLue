@@ -178,6 +178,7 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
     val bonded = remember { hub.keyboard.bondedHosts() }
 
     DisposableEffect(Unit) {
+        hub.keyboard.allowNewHost()
         hub.discovery.start()
         onDispose { hub.discovery.stop() }
     }

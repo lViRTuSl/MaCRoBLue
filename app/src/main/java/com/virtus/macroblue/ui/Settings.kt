@@ -73,7 +73,7 @@ fun SettingsSheet(hub: Hub, activity: MainActivity, onDismiss: () -> Unit, toast
                 }
             }
             HorizontalDivider()
-            SwitchRow("Otomatik bağlan (son cihaz, sonra kayıtlı cihazlar)", s.autoReconnect) { v -> hub.store.updateSettings { it.copy(autoReconnect = v) } }
+            SwitchRow("Seçili cihaza otomatik bağlan", s.autoReconnect) { v -> hub.store.updateSettings { it.copy(autoReconnect = v) } }
             SwitchRow("Telefonun ses tuşları bağlı cihazın sesini değiştirsin", s.volumeKeys) { v -> hub.store.updateSettings { it.copy(volumeKeys = v) } }
             HorizontalDivider()
             Text("Touchpad", style = MaterialTheme.typography.labelLarge)

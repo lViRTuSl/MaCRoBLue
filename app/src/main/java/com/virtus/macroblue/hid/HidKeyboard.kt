@@ -83,12 +83,8 @@ class HidKeyboard(private val context: Context) {
         connectInternal(addr)
     }
 
-    /** Önce son bağlanılan cihaz, sonra eşleşmiş bilgisayar ve TV'ler. */
-    private fun autoCandidates(): List<String> {
-        val last = autoConnectAddress()
-        val others = bondedHosts().filter { it.kind == DeviceKind.COMPUTER || it.kind == DeviceKind.TV }.map { it.address }
-        return (listOfNotNull(last) + savedAddresses() + others).distinct()
-    }
+    /** Yalnız kullanıcının seçtiği cihaz; başka cihaz kendiliğinden denenmez. */
+    private fun autoCandidates(): List<String> = listOfNotNull(autoConnectAddress())
 
     /** Bir deneme bitince: turda aday kaldıysa hemen sıradakine, yoksa bir süre sonra baştan. */
     private fun afterAttempt() {
@@ -196,6 +192,10 @@ class HidKeyboard(private val context: Context) {
     }
 
     @Volatile private var userDisconnect = false
+    @Volatile private var acceptNewUntil = 0L
+
+    /** Cihaz ekleme sırasında kısa süre, yeni cihazın kendisinin bağlanmasını kabul et. */
+    fun allowNewHost(seconds: Int = 180) { acceptNewUntil = System.currentTimeMillis() + seconds * 1000L }
 
     @SuppressLint("MissingPermission")
     fun disconnect() {
@@ -360,8 +360,11 @@ class HidKeyboard(private val context: Context) {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     val cur = host
-                    if (cur != null && cur.address != device.address) {
-                        // Zaten başka bir cihaza bağlıyız: ikinci bağlantıyı kabul etme.
+                    val wanted = device.address == pending || device.address == selectedAddress() ||
+                        System.currentTimeMillis() < acceptNewUntil
+                    if ((cur != null && cur.address != device.address) || (cur == null && !wanted)) {
+                        // Seçilmemiş ya da ikinci bir cihaz kendisi bağlandı: kabul etme.
+                        Log.i(TAG, "Seçilmemiş cihaz reddedildi: ${device.address}")
                         try { hid?.disconnect(device) } catch (_: SecurityException) {}
                         return
                     }

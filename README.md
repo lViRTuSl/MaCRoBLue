@@ -14,7 +14,7 @@ Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth kla
 - **Klavye:** yazdığınız anında gönderilir; Ctrl/Shift/Alt/Win, özel tuşlar, F tuşları, hazır kısayollar ve telefon panosundaki metni yazma.
 - **Makro:** tuş dizilerini zamanlamayla tekrar tekrar çalıştırma.
 - Uygulama açıkken telefonun ses tuşları bağlı cihazın sesini değiştirir (Ayarlar'dan kapatılabilir).
-- Otomatik bağlanma: açılışta ve bağlantı koptuğunda son cihaza, olmazsa kayıtlı diğer cihazlara sırayla bağlanmayı dener.
+- Otomatik bağlanma: açılışta ve bağlantı koptuğunda yalnız seçtiğiniz cihaza bağlanır; başka cihaza kendiliğinden geçmez.
 
 ## Not
 Bu sürümle tuş tanımı değişti (medya tuşları eklendi). Önceden eşleşmiş bir cihazda medya tuşları çalışmazsa telefonu o cihazın Bluetooth listesinden kaldırıp yeniden eşleştirin.

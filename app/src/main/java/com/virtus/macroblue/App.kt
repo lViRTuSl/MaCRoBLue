@@ -45,7 +45,6 @@ class Hub(context: Context) {
             store.state.value.settings.let { if (it.autoReconnect) it.lastHost else null }
         }
         keyboard.autoConnectEnabled = { store.state.value.settings.autoReconnect }
-        keyboard.savedAddresses = { store.state.value.settings.devices.map { it.address } }
     }
 
     /** Klavye ekranından yazılan metni sırayla gönderir. */
