@@ -190,7 +190,6 @@ fun KeyboardPane(hub: Hub) {
             Spacer(Modifier.height(16.dp))
         }
     }
-    }
 }
 
 @Composable

@@ -92,7 +92,8 @@ fun RemotePane(hub: Hub, swipeMode: Boolean) {
     if (typing) QuickTypeSheet(hub) { typing = false }
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.TopCenter) {
-        val gap = if (maxHeight < 560.dp) 8.dp else 12.dp
+        val compact = maxHeight < 560.dp
+        val gap = if (compact) 8.dp else 12.dp
         Column(Modifier.widthIn(max = 480.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             // Sistem tuşları
             Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,7 +130,7 @@ fun RemotePane(hub: Hub, swipeMode: Boolean) {
             }
 
             // Ses ve kanal rocker'ları, ortada oynat/duraklat ve sessiz
-            Row(Modifier.fillMaxWidth().height(if (maxHeight < 560.dp) 128.dp else 156.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(if (compact) 128.dp else 156.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Rocker(kb, Modifier.weight(1f), "SES", Media.VOL_UP, Icons.Default.Add, Media.VOL_DOWN, Icons.Default.Remove)
                 Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     HoldKey(Modifier.weight(1.4f).fillMaxWidth(), null, Icons.Default.PlayArrow,
