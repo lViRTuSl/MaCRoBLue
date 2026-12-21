@@ -2,6 +2,9 @@ package com.virtus.macroblue.ui
 
 import android.content.ClipboardManager
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,6 +58,7 @@ import com.virtus.macroblue.hid.KeyNames
 import com.virtus.macroblue.hid.Mod
 
 /** Klavye: yazılan metin anında gönderilir; özel tuşlar, değiştiriciler ve hazır kısayollar. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeyboardPane(hub: Hub) {
     val kb = hub.keyboard
@@ -62,12 +66,13 @@ fun KeyboardPane(hub: Hub) {
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
     var mods by remember { mutableIntStateOf(0) }
+    var allKeys by remember { mutableStateOf(false) }
 
     /** Değiştirici seçiliyse tuşa onunla basar ve değiştiricileri bırakır. */
     fun tap(usage: Int, extra: Int = 0) { typer.key(usage, mods or extra); mods = 0 }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         OutlinedTextField(
@@ -110,68 +115,87 @@ fun KeyboardPane(hub: Hub) {
             Key(null, Icons.Default.KeyboardArrowLeft) { tap(0x50) }; Key(null, Icons.Default.KeyboardArrowDown) { tap(0x51) }
             Key(null, Icons.Default.KeyboardArrowRight) { tap(0x4F) }; Key("PgDn") { tap(0x4E) }
         }
-        SectionTitle("F tuşları")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (1..12).forEach { n -> Tile("F$n") { tap(0x39 + n) } }
-            Tile("PrtSc") { tap(0x46) }
-            Tile("Insert") { tap(0x49) }
-        }
-        var numpad by remember { mutableStateOf(false) }
-        var confirmOff by remember { mutableStateOf(false) }
-        ShortcutGroup("Düzenleme", listOf(
-            "Kopyala" to (0x06 to Mod.LCTRL), "Yapıştır" to (0x19 to Mod.LCTRL), "Kes" to (0x1B to Mod.LCTRL),
-            "Geri al" to (0x1D to Mod.LCTRL), "Yinele" to (0x1C to Mod.LCTRL), "Tümünü seç" to (0x04 to Mod.LCTRL),
-            "Kaydet" to (0x16 to Mod.LCTRL), "Bul" to (0x09 to Mod.LCTRL),
-        ), typer)
-        ShortcutGroup("Tarayıcı", listOf(
-            "Geri" to (0x50 to Mod.LALT), "İleri" to (0x4F to Mod.LALT), "Yenile" to (0x3E to 0),
-            "Yeni sekme" to (0x17 to Mod.LCTRL), "Sekmeyi kapat" to (0x1A to Mod.LCTRL),
-            "Sonraki sekme" to (0x2B to Mod.LCTRL), "Tam ekran" to (0x44 to 0), "Yakınlaştır" to (0x2E to Mod.LCTRL),
-            "Uzaklaştır" to (0x2D to Mod.LCTRL),
-        ), typer)
-        ShortcutGroup("Sunum", listOf(
-            "Başlat" to (0x3E to 0), "Sonraki" to (0x4E to 0), "Önceki" to (0x4B to 0),
-            "Siyah ekran" to (0x05 to 0), "Bitir" to (0x29 to 0),
-        ), typer)
-        ShortcutGroup("Pencere", listOf(
-            "Alt+Tab" to (0x2B to Mod.LALT), "Masaüstü" to (0x07 to Mod.LGUI), "Görev görünümü" to (0x2B to Mod.LGUI),
-            "Pencereyi kapat" to (0x3D to Mod.LALT), "Sola yasla" to (0x50 to Mod.LGUI), "Sağa yasla" to (0x4F to Mod.LGUI),
-            "Büyüt" to (0x52 to Mod.LGUI), "Başlat menüsü" to (0 to Mod.LGUI), "Dosya gezgini" to (0x08 to Mod.LGUI),
-            "Görev yöneticisi" to (0x29 to (Mod.LCTRL or Mod.LSHIFT)),
-        ), typer)
-        SectionTitle("Bilgisayar")
+        Spacer(Modifier.weight(1f))
+        // Sık kullanılanlar; tümü "Tüm kısayollar" panelinde
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Kilitle", Icons.Default.Lock) { typer.key(0x0F, Mod.LGUI) }
-            Tile("Uyku", Icons.Default.Bedtime) { hub.scope.launch { kb.system(1, true); delay(60); kb.system(1, false) } }
-            Tile("Kapat", Icons.Default.PowerSettingsNew) { confirmOff = true }
-            Tile("Sayı tuşları", Icons.Default.Dialpad, selected = numpad) { numpad = !numpad }
+            Tile("Kopyala") { typer.key(0x06, Mod.LCTRL) }
+            Tile("Yapıştır") { typer.key(0x19, Mod.LCTRL) }
+            Tile("Geri al") { typer.key(0x1D, Mod.LCTRL) }
+            Tile("Alt+Tab") { typer.key(0x2B, Mod.LALT) }
+            Tile("Masaüstü") { typer.key(0x07, Mod.LGUI) }
         }
-        if (numpad) {
-            listOf(listOf("7" to 0x5F, "8" to 0x60, "9" to 0x61, "/" to 0x54), listOf("4" to 0x5C, "5" to 0x5D, "6" to 0x5E, "*" to 0x55),
-                listOf("1" to 0x59, "2" to 0x5A, "3" to 0x5B, "-" to 0x56), listOf("0" to 0x62, "," to 0x63, "Enter" to 0x58, "+" to 0x57),
-            ).forEach { row -> KeyRow { row.forEach { (l, u) -> Key(l) { tap(u) } } } }
+        Tile("Tüm kısayollar, F tuşları, sayı tuşları", Icons.Default.Apps, selected = true) { allKeys = true }
+    }
+    if (allKeys) ModalBottomSheet(onDismissRequest = { allKeys = false }, containerColor = Brand.Glass) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SectionTitle("F tuşları")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..12).forEach { n -> Tile("F$n") { tap(0x39 + n) } }
+                Tile("PrtSc") { tap(0x46) }
+                Tile("Insert") { tap(0x49) }
+            }
+            var numpad by remember { mutableStateOf(false) }
+            var confirmOff by remember { mutableStateOf(false) }
+            ShortcutGroup("Düzenleme", listOf(
+                "Kopyala" to (0x06 to Mod.LCTRL), "Yapıştır" to (0x19 to Mod.LCTRL), "Kes" to (0x1B to Mod.LCTRL),
+                "Geri al" to (0x1D to Mod.LCTRL), "Yinele" to (0x1C to Mod.LCTRL), "Tümünü seç" to (0x04 to Mod.LCTRL),
+                "Kaydet" to (0x16 to Mod.LCTRL), "Bul" to (0x09 to Mod.LCTRL),
+            ), typer)
+            ShortcutGroup("Tarayıcı", listOf(
+                "Geri" to (0x50 to Mod.LALT), "İleri" to (0x4F to Mod.LALT), "Yenile" to (0x3E to 0),
+                "Yeni sekme" to (0x17 to Mod.LCTRL), "Sekmeyi kapat" to (0x1A to Mod.LCTRL),
+                "Sonraki sekme" to (0x2B to Mod.LCTRL), "Tam ekran" to (0x44 to 0), "Yakınlaştır" to (0x2E to Mod.LCTRL),
+                "Uzaklaştır" to (0x2D to Mod.LCTRL),
+            ), typer)
+            ShortcutGroup("Sunum", listOf(
+                "Başlat" to (0x3E to 0), "Sonraki" to (0x4E to 0), "Önceki" to (0x4B to 0),
+                "Siyah ekran" to (0x05 to 0), "Bitir" to (0x29 to 0),
+            ), typer)
+            ShortcutGroup("Pencere", listOf(
+                "Alt+Tab" to (0x2B to Mod.LALT), "Masaüstü" to (0x07 to Mod.LGUI), "Görev görünümü" to (0x2B to Mod.LGUI),
+                "Pencereyi kapat" to (0x3D to Mod.LALT), "Sola yasla" to (0x50 to Mod.LGUI), "Sağa yasla" to (0x4F to Mod.LGUI),
+                "Büyüt" to (0x52 to Mod.LGUI), "Başlat menüsü" to (0 to Mod.LGUI), "Dosya gezgini" to (0x08 to Mod.LGUI),
+                "Görev yöneticisi" to (0x29 to (Mod.LCTRL or Mod.LSHIFT)),
+            ), typer)
+            SectionTitle("Bilgisayar")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile("Kilitle", Icons.Default.Lock) { typer.key(0x0F, Mod.LGUI) }
+                Tile("Uyku", Icons.Default.Bedtime) { hub.scope.launch { kb.system(1, true); delay(60); kb.system(1, false) } }
+                Tile("Kapat", Icons.Default.PowerSettingsNew) { confirmOff = true }
+                Tile("Sayı tuşları", Icons.Default.Dialpad, selected = numpad) { numpad = !numpad }
+            }
+            if (numpad) {
+                listOf(listOf("7" to 0x5F, "8" to 0x60, "9" to 0x61, "/" to 0x54), listOf("4" to 0x5C, "5" to 0x5D, "6" to 0x5E, "*" to 0x55),
+                    listOf("1" to 0x59, "2" to 0x5A, "3" to 0x5B, "-" to 0x56), listOf("0" to 0x62, "," to 0x63, "Enter" to 0x58, "+" to 0x57),
+                ).forEach { row -> KeyRow { row.forEach { (l, u) -> Key(l) { tap(u) } } } }
+            }
+            if (confirmOff) AlertDialog(
+                onDismissRequest = { confirmOff = false },
+                title = { Text("Bilgisayar kapatılsın mı?") },
+                text = { Text("Bağlı bilgisayara kapatma tuşu gönderilir; ne yapacağı bilgisayarın güç ayarına bağlıdır.") },
+                confirmButton = { TextButton(onClick = {
+                    confirmOff = false
+                    hub.scope.launch { kb.system(0, true); delay(60); kb.system(0, false) }
+                }) { Text("Kapat") } },
+                dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Vazgeç") } },
+            )
+            Tile("Telefon panosundaki metni yaz", Icons.Default.ContentPaste) {
+                val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip
+                    ?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
+                if (clip.isNotEmpty()) typer.type(clip)
+            }
+            Spacer(Modifier.height(16.dp))
         }
-        if (confirmOff) AlertDialog(
-            onDismissRequest = { confirmOff = false },
-            title = { Text("Bilgisayar kapatılsın mı?") },
-            text = { Text("Bağlı bilgisayara kapatma tuşu gönderilir; ne yapacağı bilgisayarın güç ayarına bağlıdır.") },
-            confirmButton = { TextButton(onClick = {
-                confirmOff = false
-                hub.scope.launch { kb.system(0, true); delay(60); kb.system(0, false) }
-            }) { Text("Kapat") } },
-            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Vazgeç") } },
-        )
-        Tile("Telefon panosundaki metni yaz", Icons.Default.ContentPaste) {
-            val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip
-                ?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-            if (clip.isNotEmpty()) typer.type(clip)
-        }
+    }
     }
 }
 
 @Composable
 private fun KeyRow(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
 @Composable
 private fun RowScope.Key(label: String?, icon: ImageVector? = null, onTap: () -> Unit) =

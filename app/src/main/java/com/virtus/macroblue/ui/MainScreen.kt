@@ -208,7 +208,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
 private fun statusLine(st: HidStatus): String = when (st.state) {
     HidState.CONNECTED -> "Bağlı: ${st.hostName ?: "cihaz"}"
     HidState.CONNECTING -> "Bağlanıyor: ${st.hostName ?: ""}"
-    HidState.READY -> "Bağlantı yok, cihaz seçin"
+    HidState.READY -> "Bağlı değil · üstten cihaz seçin"
     HidState.STARTING -> "Başlatılıyor…"
     HidState.BT_DISABLED -> "Bluetooth kapalı"
     HidState.NO_PERMISSION -> "Bluetooth izni gerekli"
@@ -220,8 +220,8 @@ private fun statusLine(st: HidStatus): String = when (st.state) {
 @Composable
 private fun StatusBanner(hub: Hub, activity: MainActivity, status: HidStatus, onAdd: () -> Unit) {
     val ctx = LocalContext.current
-    val show = status.state != HidState.CONNECTED && status.state != HidState.STARTING &&
-        !(status.state == HidState.CONNECTING && status.message == null)
+    // Yalnız kullanıcının bir şey yapması gerektiğinde; bağlantı durumu üst satırda yazar.
+    val show = status.state in setOf(HidState.BT_DISABLED, HidState.NO_PERMISSION, HidState.ERROR, HidState.OFF)
     AnimatedVisibility(show) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -350,7 +350,8 @@ private fun Header(status: HidStatus, onSettings: () -> Unit) {
                     },
                 ))
                 Spacer(Modifier.width(8.dp))
-                Text(statusLine(status), style = MaterialTheme.typography.labelLarge,
+                Text(status.message?.takeIf { !connected } ?: statusLine(status), style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     color = if (connected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
