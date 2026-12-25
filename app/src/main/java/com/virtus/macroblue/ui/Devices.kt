@@ -61,6 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.virtus.macroblue.Hub
+import com.virtus.macroblue.PAIR_NAME
+import androidx.compose.runtime.derivedStateOf
 import com.virtus.macroblue.hid.DeviceKind
 import com.virtus.macroblue.hid.HidState
 import com.virtus.macroblue.hid.HidStatus
@@ -181,10 +183,20 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
     val status by hub.keyboard.status.collectAsStateWithLifecycle()
     val bonded = remember { hub.keyboard.bondedHosts() }
 
-    DisposableEffect(Unit) {
+    val pairAs by remember { derivedStateOf { hub.store.state.value.settings.pairAsMacroblue } }
+    // Her şey uygulamanın içinden: klavye hizmetini hazırla ve telefonu 2 dakika görünür yap
+    // (sistem bir kez "izin ver" sorar), sonra yakındaki cihazları tara.
+    LaunchedEffect(Unit) {
+        hub.keyboard.start()
+        runCatching {
+            ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
+        }
+    }
+    DisposableEffect(pairAs) {
         hub.keyboard.allowNewHost()
+        hub.pairingName(true)
         hub.discovery.start()
-        onDispose { hub.discovery.stop() }
+        onDispose { hub.discovery.stop(); hub.pairingName(false) }
     }
     // Yeni bir cihaza bağlanılınca pencereyi kapat.
     val startAddr = remember { status.hostAddress.takeIf { status.state == HidState.CONNECTED } }
@@ -199,7 +211,8 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
         ) {
             Text("Cihaz ekle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                "Bilgisayarın ya da TV'nin Bluetooth'u açık ve görünür olsun. Listeden seçin; eşleşme isteğini iki tarafta da onaylayın.",
+                "Telefonun Bluetooth ayarlarına girmen gerekmez. Bilgisayarın Bluetooth'u açık olsun; listeden bilgisayara dokun, " +
+                    "çıkan eşleşme isteğini telefonda ve bilgisayarda bir kez onayla. Bağlantı kendiliğinden kurulur.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (status.state == HidState.CONNECTING || (status.message != null && status.state == HidState.READY)) {
@@ -233,6 +246,16 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
                 DeviceRow(kindIcon(b.kind.name), b.name, b.kind.title) { hub.keyboard.connect(b.address) }
             }
             HorizontalDivider()
+            val saved by hub.store.state.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bilgisayarda \"$PAIR_NAME\" adıyla görün", style = MaterialTheme.typography.bodyMedium)
+                    Text("Bu pencere açıkken telefonun Bluetooth adı geçici olarak değişir, kapanınca eski ad geri gelir.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(checked = saved.settings.pairAsMacroblue,
+                    onCheckedChange = { v -> hub.store.updateSettings { it.copy(pairAsMacroblue = v) } })
+            }
             Text(
                 "Cihaz telefonu kendisi arıyorsa (bazı TV'ler böyle eşleşir) telefonu görünür yapın ve cihazın Bluetooth menüsünden \"MaCRoBLue\"yu seçin.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

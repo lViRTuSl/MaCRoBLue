@@ -74,7 +74,24 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
                     val st = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
                     keyboard.log("${runCatching { d.name }.getOrNull() ?: d.address}: eşleşme " + when (st) {
                         BluetoothDevice.BOND_BONDED -> "tamam"; BluetoothDevice.BOND_BONDING -> "sürüyor"; else -> "yok / kaldırıldı" })
-                    if (d.address != _pairing.value) return
+                    if (d.address != _pairing.value) {
+                        // Eşleşme bilgisayardan başlatıldı (Windows "Cihaz ekle"): bilgisayar birkaç saniyede kendisi
+                        // bağlanmazsa telefondan bağlan. Kullanıcı bu cihazı az önce eşleştirdiği için onun isteğidir.
+                        if (st == BluetoothDevice.BOND_BONDED) {
+                            keyboard.allowNewHost(60)
+                            val kind = deviceKind(intentClassOrNull(d))
+                            if (kind == DeviceKind.COMPUTER || kind == DeviceKind.TV || kind == DeviceKind.OTHER) {
+                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                    val s = keyboard.status.value
+                                    if (s.state != HidState.CONNECTED && s.state != HidState.CONNECTING) {
+                                        keyboard.log("${runCatching { d.name }.getOrNull() ?: d.address} kendisi bağlanmadı, telefondan bağlanılıyor")
+                                        keyboard.connect(d.address)
+                                    }
+                                }, 4000)
+                            }
+                        }
+                        return
+                    }
                     when (st) {
                         BluetoothDevice.BOND_BONDED -> { _pairing.value = null; keyboard.connect(d.address) }
                         BluetoothDevice.BOND_NONE -> {
@@ -97,6 +114,14 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
         }
         ContextCompat.registerReceiver(context.applicationContext, receiver, f, ContextCompat.RECEIVER_EXPORTED)
     }
+
+    /** Telefonun Bluetooth adını geçici olarak değiştirir; eski ad döndürülür (geri almak için saklanmalı). */
+    @SuppressLint("MissingPermission")
+    fun setAdapterName(name: String): String? = try {
+        val old = adapter?.name
+        if (old != name) adapter?.setName(name)
+        old
+    } catch (_: SecurityException) { null }
 
     @SuppressLint("MissingPermission")
     fun start(): Boolean {
@@ -122,6 +147,9 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
             else { error.value = null; _pairing.value = address; keyboard.allowNewHost(); d.createBond().also { if (!it) _pairing.value = null } }
         } catch (_: SecurityException) { false }
     }
+
+    @SuppressLint("MissingPermission")
+    private fun intentClassOrNull(d: BluetoothDevice): BluetoothClass? = runCatching { d.bluetoothClass }.getOrNull()
 
     @Suppress("DEPRECATION")
     private fun device(i: Intent): BluetoothDevice? =

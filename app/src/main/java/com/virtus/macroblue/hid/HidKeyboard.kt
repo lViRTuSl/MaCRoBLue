@@ -141,7 +141,11 @@ class HidKeyboard(private val context: Context) {
             "MaCRoBLue", "MaCRoBLue Klavye + Mouse + Kumanda", "ViRTuS",
             BluetoothHidDevice.SUBCLASS1_COMBO, Descriptor.COMBO,
         )
-        val ok = try { h.registerApp(sdp, null, null, executor, callback) } catch (e: SecurityException) { false }
+        val qos = android.bluetooth.BluetoothHidDeviceAppQosSettings(
+            android.bluetooth.BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT, 800, 9, 0, 11250,
+            android.bluetooth.BluetoothHidDeviceAppQosSettings.MAX,
+        )
+        val ok = try { h.registerApp(sdp, null, qos, executor, callback) } catch (e: SecurityException) { false }
         log("Klavye hizmeti kaydı istendi: ${if (ok) "tamam" else "BAŞARISIZ"}")
         if (!ok) setState(HidState.ERROR, "Klavye profili kaydedilemedi. Başka bir uygulama Bluetooth klavye olarak çalışıyor olabilir; Bluetooth'u kapatıp açmayı deneyin.")
     }
@@ -473,7 +477,9 @@ class HidKeyboard(private val context: Context) {
                         Descriptor.MOUSE_ID -> h.replyReport(device, type, id, ByteArray(5))
                         Descriptor.SYSTEM_ID -> h.replyReport(device, type, id, ByteArray(1))
                         Descriptor.CONSUMER_ID -> h.replyReport(device, type, id, ByteArray(2))
-                        else -> h.replyReport(device, type, Descriptor.REPORT_ID.toByte(), synchronized(lock) { currentReport() })
+                        Descriptor.REPORT_ID -> h.replyReport(device, type, id, synchronized(lock) { currentReport() })
+                        // Windows bilinmeyen rapor sorarsa yanlış rapor değil, açık hata döndür.
+                        else -> h.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID)
                     }
                 } else {
                     h.reportError(device, BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ)
@@ -482,6 +488,10 @@ class HidKeyboard(private val context: Context) {
         }
 
         @SuppressLint("MissingPermission")
+        override fun onInterruptData(device: BluetoothDevice, reportId: Byte, data: ByteArray) {
+            // Klavye ışıkları (Num/Caps Lock) gibi çıkış raporları: yok say.
+        }
+
         override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
             try { hid?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS) } catch (_: SecurityException) {}
         }

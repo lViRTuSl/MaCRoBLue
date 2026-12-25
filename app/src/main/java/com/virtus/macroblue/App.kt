@@ -49,11 +49,29 @@ class Hub(context: Context) {
         }
         keyboard.autoConnectEnabled = { store.state.value.settings.autoReconnect }
         keyboard.savedAddresses = { store.state.value.settings.devices.map { it.address } }
+        // Önceki oturumda geçici ad kaldıysa asıl adı geri koy.
+        if (store.state.value.settings.savedBtName != null) pairingName(false)
     }
 
     /** Klavye ekranından yazılan metni sırayla gönderir. */
     val typer = com.virtus.macroblue.hid.Typer(keyboard) { layout }
     val discovery = com.virtus.macroblue.hid.Discovery(context, keyboard)
+
+    /** Eşleştirme sırasında telefonun Bluetooth adını "MaCRoBLue Klavye-Mouse" yapar; kapatınca asıl adı geri koyar. */
+    fun pairingName(on: Boolean) {
+        val s = store.state.value.settings
+        if (on && s.pairAsMacroblue) {
+            val old = discovery.setAdapterName(PAIR_NAME)
+            if (old != null && old != PAIR_NAME && s.savedBtName == null) store.updateSettings { it.copy(savedBtName = old) }
+            keyboard.log("Bluetooth adı geçici olarak \"$PAIR_NAME\" yapıldı")
+        } else if (!on) {
+            s.savedBtName?.let { orig ->
+                discovery.setAdapterName(orig)
+                store.updateSettings { it.copy(savedBtName = null) }
+                keyboard.log("Bluetooth adı geri alındı: $orig")
+            }
+        }
+    }
 
     /** Bağlanılan cihazı profil olarak kaydeder; bu cihazda en son açık olan sekmeye geçer. */
     private fun rememberDevice(addr: String) {
@@ -108,3 +126,5 @@ class Hub(context: Context) {
         return engine.startAll(ids, s.settings.startDelaySec)
     }
 }
+
+const val PAIR_NAME = "MaCRoBLue Klavye-Mouse"

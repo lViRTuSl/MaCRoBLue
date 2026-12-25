@@ -63,6 +63,10 @@ data class AppSettings(
     val keepScreenOn: Boolean = true,
     /** Kumanda yön alanı: false tuşlar, true kaydırma alanı (kaydır = yön, dokun = Tamam). */
     val swipeRemote: Boolean = false,
+    /** Eşleştirirken telefon bilgisayarda "MaCRoBLue Klavye-Mouse" adıyla görünsün (pencere kapanınca eski ad geri gelir). */
+    val pairAsMacroblue: Boolean = true,
+    /** Geçici ad kullanılırken telefonun asıl Bluetooth adı (geri almak için). */
+    val savedBtName: String? = null,
     /** Açılan sekme: 0 kumanda, 1 touchpad, 2 klavye, 3 makro. */
     val tab: Int = 1,
     /** Kayıtlı cihaz profilleri (en son kullanılan önce). */
