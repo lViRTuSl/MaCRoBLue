@@ -72,6 +72,8 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                     val d = device(intent) ?: return
                     val st = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                    keyboard.log("${runCatching { d.name }.getOrNull() ?: d.address}: eşleşme " + when (st) {
+                        BluetoothDevice.BOND_BONDED -> "tamam"; BluetoothDevice.BOND_BONDING -> "sürüyor"; else -> "yok / kaldırıldı" })
                     if (d.address != _pairing.value) return
                     when (st) {
                         BluetoothDevice.BOND_BONDED -> { _pairing.value = null; keyboard.connect(d.address) }

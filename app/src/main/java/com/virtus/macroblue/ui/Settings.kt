@@ -92,6 +92,18 @@ fun SettingsSheet(hub: Hub, activity: MainActivity, onDismiss: () -> Unit, toast
                 )
             }
             HorizontalDivider()
+            val events by hub.keyboard.events.collectAsStateWithLifecycle()
+            Text("Bağlantı tanısı", style = MaterialTheme.typography.labelLarge)
+            val diag = hub.keyboard.diagnostics()
+            Text(diag, style = MaterialTheme.typography.bodySmall)
+            Text(events.takeLast(12).joinToString("\n").ifEmpty { "Henüz olay yok." },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = {
+                ctx.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("MaCRoBLue tanı", diag + "\n" + events.joinToString("\n")))
+                toast("Tanı bilgisi panoya kopyalandı.")
+            }) { Text("Tanıyı kopyala") }
+            HorizontalDivider()
             Text("Yedekleme", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {

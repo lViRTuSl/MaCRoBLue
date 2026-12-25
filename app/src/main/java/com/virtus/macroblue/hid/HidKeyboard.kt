@@ -142,6 +142,7 @@ class HidKeyboard(private val context: Context) {
             BluetoothHidDevice.SUBCLASS1_COMBO, Descriptor.COMBO,
         )
         val ok = try { h.registerApp(sdp, null, null, executor, callback) } catch (e: SecurityException) { false }
+        log("Klavye hizmeti kaydı istendi: ${if (ok) "tamam" else "BAŞARISIZ"}")
         if (!ok) setState(HidState.ERROR, "Klavye profili kaydedilemedi. Başka bir uygulama Bluetooth klavye olarak çalışıyor olabilir; Bluetooth'u kapatıp açmayı deneyin.")
     }
 
@@ -203,10 +204,12 @@ class HidKeyboard(private val context: Context) {
         pending = address
         setState(HidState.CONNECTING, null, deviceName(device), address)
         val ok = try { h.connect(device) } catch (_: SecurityException) { false }
+        log("${deviceName(device)} cihazına bağlanma isteği: ${if (ok) "gönderildi" else "BAŞLATILAMADI"}")
         if (!ok) { pending = null; failed(device, "Bağlantı başlatılamadı."); afterAttempt(); return }
         // Bilgisayar yanıt vermezse sessiz kalma: 15 sn sonra nedenini göster.
         main.postDelayed({
             if (pending == address && host == null) {
+                log("${deviceName(device)}: 15 sn içinde yanıt yok")
                 pending = null
                 try { h.disconnect(device) } catch (_: SecurityException) {}
                 failed(device, null)
@@ -381,6 +384,7 @@ class HidKeyboard(private val context: Context) {
 
     private val callback = object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
+            log("Klavye hizmeti ${if (registered) "kayıtlı" else "kayıtlı değil"}")
             val wasRegistered = this@HidKeyboard.registered
             this@HidKeyboard.registered = registered
             if (!registered) {
@@ -398,6 +402,12 @@ class HidKeyboard(private val context: Context) {
         }
 
         override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
+            log("${deviceName(device)}: " + when (state) {
+                BluetoothProfile.STATE_CONNECTED -> "bağlandı"
+                BluetoothProfile.STATE_CONNECTING -> "bağlanıyor"
+                BluetoothProfile.STATE_DISCONNECTING -> "ayrılıyor"
+                else -> "bağlantı kesildi"
+            })
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     val cur = host
@@ -409,6 +419,7 @@ class HidKeyboard(private val context: Context) {
                     if ((cur != null && cur.address != device.address) || (cur == null && !wanted)) {
                         // Seçilmemiş ya da ikinci bir cihaz kendisi bağlandı: kabul etme.
                         Log.i(TAG, "Seçilmemiş cihaz reddedildi: ${device.address}")
+                        log("${deviceName(device)} kendisi bağlanmak istedi, reddedildi (seçili cihaz başka)")
                         try { hid?.disconnect(device) } catch (_: SecurityException) {}
                         return
                     }
@@ -479,6 +490,24 @@ class HidKeyboard(private val context: Context) {
     @SuppressLint("MissingPermission")
     private fun deviceName(d: BluetoothDevice): String =
         try { d.name ?: d.address } catch (_: SecurityException) { d.address }
+
+    /** Bağlantı günlüğü (en yeni sonda, en fazla 40 satır): tanı için ekranda gösterilir ve kopyalanabilir. */
+    val events = MutableStateFlow<List<String>>(emptyList())
+
+    fun log(msg: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+        events.update { (it + "$t $msg").takeLast(40) }
+    }
+
+    /** Kısa tanı satırı. */
+    @SuppressLint("MissingPermission")
+    fun diagnostics(): String {
+        val st = _status.value
+        val bt = try { adapter?.isEnabled } catch (_: SecurityException) { null }
+        return "Sürüm ${com.virtus.macroblue.BuildConfig.VERSION_NAME} · Bluetooth ${if (bt == true) "açık" else "kapalı"} · " +
+            "hizmet ${if (registered) "kayıtlı" else "kayıtlı değil"} · durum ${st.state} · hedef ${st.hostName ?: "-"} · " +
+            "Android ${Build.VERSION.RELEASE} ${Build.MANUFACTURER} ${Build.MODEL}"
+    }
 
     private fun setState(s: HidState, msg: String?, name: String? = null, address: String? = null) {
         _status.update {
