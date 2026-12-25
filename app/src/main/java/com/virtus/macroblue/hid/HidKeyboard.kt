@@ -182,8 +182,13 @@ class HidKeyboard(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun connectInternal(address: String) {
-        val h = hid ?: return
-        if (!registered) return
+        val h = hid
+        if (h == null || !registered) {
+            // Klavye hizmeti henüz kayıtlı değil: başlat; kayıt bitince seçili cihaza kendiliğinden bağlanılır.
+            setState(HidState.STARTING, "Klavye hizmeti başlatılıyor, ardından bağlanılacak…")
+            start()
+            return
+        }
         if (host?.address == address || pending == address) return
         val device = try { adapter?.getRemoteDevice(address) } catch (_: IllegalArgumentException) { null } ?: return
         if (device.bondState != BluetoothDevice.BOND_BONDED) { setState(HidState.READY, "Bu cihaz eşleşmiş değil."); return }
@@ -198,8 +203,33 @@ class HidKeyboard(private val context: Context) {
         pending = address
         setState(HidState.CONNECTING, null, deviceName(device), address)
         val ok = try { h.connect(device) } catch (_: SecurityException) { false }
-        if (!ok) { pending = null; setState(HidState.READY, "Bağlantı başlatılamadı."); afterAttempt() }
+        if (!ok) { pending = null; failed(device, "Bağlantı başlatılamadı."); afterAttempt(); return }
+        // Bilgisayar yanıt vermezse sessiz kalma: 15 sn sonra nedenini göster.
+        main.postDelayed({
+            if (pending == address && host == null) {
+                pending = null
+                try { h.disconnect(device) } catch (_: SecurityException) {}
+                failed(device, null)
+                afterAttempt()
+            }
+        }, 15_000)
     }
+
+    /** Bağlantı kurulamadı: nedeni ve ne yapılacağını göster. */
+    private fun failed(device: BluetoothDevice, reason: String?) {
+        val name = deviceName(device)
+        setState(
+            if (registered) HidState.READY else HidState.OFF,
+            (reason?.let { "$it " } ?: "") + "$name bağlantıyı kabul etmedi. Bilgisayar telefonu klavye olarak tanımıyorsa: " +
+                "bilgisayarın Bluetooth ayarlarından telefonu kaldırın, telefonda da eşleşmeyi kaldırın, " +
+                "sonra uygulama açıkken \"Ekle\" ile yeniden eşleştirin.",
+            name, device.address,
+        )
+        lastFailed.value = device.address
+    }
+
+    /** Son bağlanamayan cihaz (ekranda "Tekrar dene" için). */
+    val lastFailed = MutableStateFlow<String?>(null)
 
     @Volatile private var userDisconnect = false
     @Volatile private var acceptNewUntil = 0L
@@ -371,8 +401,11 @@ class HidKeyboard(private val context: Context) {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     val cur = host
+                    // Kabul: bağlanmaya çalıştığımız / seçili cihaz, cihaz ekleme sırası ya da
+                    // hiç seçim yokken veya henüz profili olmayan, yeni eşleşmiş bir bilgisayar (kendisi bağlanıyor).
                     val wanted = device.address == pending || device.address == selectedAddress() ||
-                        System.currentTimeMillis() < acceptNewUntil
+                        System.currentTimeMillis() < acceptNewUntil ||
+                        (pending == null && (selectedAddress() == null || device.address !in savedAddresses()))
                     if ((cur != null && cur.address != device.address) || (cur == null && !wanted)) {
                         // Seçilmemiş ya da ikinci bir cihaz kendisi bağlandı: kabul etme.
                         Log.i(TAG, "Seçilmemiş cihaz reddedildi: ${device.address}")
@@ -382,6 +415,7 @@ class HidKeyboard(private val context: Context) {
                     main.removeCallbacks(autoRunnable)
                     autoIndex = 0
                     pending = null
+                    lastFailed.value = null
                     userDisconnect = false
                     host = device
                     setState(HidState.CONNECTED, null, deviceName(device), device.address)
@@ -408,10 +442,9 @@ class HidKeyboard(private val context: Context) {
                         }
                         was == null && pending == device.address -> {
                             pending = null
-                            val msg = if (userDisconnect) null else
-                                "Bağlanılamadı. Cihaz açık ve Bluetooth'u açık mı? Kendiliğinden yeniden denenecek."
+                            if (userDisconnect) setState(if (registered) HidState.READY else HidState.OFF, null)
+                            else failed(device, null)
                             userDisconnect = false
-                            setState(if (registered) HidState.READY else HidState.OFF, msg)
                             afterAttempt()
                         }
                         // Başka cihazların olaylarını yok say.

@@ -52,6 +52,8 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
     /** Eşleşmesi süren cihaz. */
     private val _pairing = MutableStateFlow<String?>(null)
     val pairing: StateFlow<String?> = _pairing.asStateFlow()
+    /** Eşleşme başarısız olduysa kullanıcıya gösterilecek açıklama. */
+    val error = MutableStateFlow<String?>(null)
 
     private val receiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
@@ -73,7 +75,11 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
                     if (d.address != _pairing.value) return
                     when (st) {
                         BluetoothDevice.BOND_BONDED -> { _pairing.value = null; keyboard.connect(d.address) }
-                        BluetoothDevice.BOND_NONE -> _pairing.value = null
+                        BluetoothDevice.BOND_NONE -> {
+                            _pairing.value = null
+                            error.value = "Eşleşme tamamlanmadı. İki cihazda da çıkan eşleşme isteğini onaylayın; " +
+                                "bilgisayarda telefon zaten listedeyse önce oradan kaldırın, sonra tekrar deneyin."
+                        }
                     }
                 }
             }
@@ -111,7 +117,7 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
         val d = try { a.getRemoteDevice(address) } catch (_: IllegalArgumentException) { return false }
         return try {
             if (d.bondState == BluetoothDevice.BOND_BONDED) { keyboard.connect(address); true }
-            else { _pairing.value = address; keyboard.allowNewHost(); d.createBond().also { if (!it) _pairing.value = null } }
+            else { error.value = null; _pairing.value = address; keyboard.allowNewHost(); d.createBond().also { if (!it) _pairing.value = null } }
         } catch (_: SecurityException) { false }
     }
 

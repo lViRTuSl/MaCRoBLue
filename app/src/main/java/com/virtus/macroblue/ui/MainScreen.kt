@@ -221,13 +221,25 @@ private fun statusLine(st: HidStatus): String = when (st.state) {
 private fun StatusBanner(hub: Hub, activity: MainActivity, status: HidStatus, onAdd: () -> Unit) {
     val ctx = LocalContext.current
     // Yalnız kullanıcının bir şey yapması gerektiğinde; bağlantı durumu üst satırda yazar.
-    val show = status.state in setOf(HidState.BT_DISABLED, HidState.NO_PERMISSION, HidState.ERROR, HidState.OFF)
+    val failedAddr by hub.keyboard.lastFailed.collectAsStateWithLifecycle()
+    val failedNow = status.state == HidState.READY && status.message != null && failedAddr != null
+    val show = failedNow || status.state in setOf(HidState.BT_DISABLED, HidState.NO_PERMISSION, HidState.ERROR, HidState.OFF)
     AnimatedVisibility(show) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (failedNow) Column(Modifier.padding(14.dp)) {
+                Text(status.message.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { failedAddr?.let { hub.keyboard.connect(it) } }) { Text("Tekrar dene") }
+                    OutlinedButton(onClick = {
+                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    }) { Text("Bluetooth ayarları") }
+                    TextButton(onClick = { hub.keyboard.lastFailed.value = null }) { Text("Kapat") }
+                }
+            } else Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     status.message ?: when (status.state) {
                         HidState.READY -> "Üstten bir cihaz seçin ya da yeni cihaz ekleyin."

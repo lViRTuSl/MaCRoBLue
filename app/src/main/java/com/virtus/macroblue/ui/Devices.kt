@@ -202,6 +202,17 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
                 "Bilgisayarın ya da TV'nin Bluetooth'u açık ve görünür olsun. Listeden seçin; eşleşme isteğini iki tarafta da onaylayın.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (status.state == HidState.CONNECTING || (status.message != null && status.state == HidState.READY)) {
+                Text(
+                    if (status.state == HidState.CONNECTING) "Bağlanıyor: ${status.hostName ?: ""}…" else status.message.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.state == HidState.CONNECTING) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+            }
+            val pairErr by hub.discovery.error.collectAsStateWithLifecycle()
+            pairErr?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            if (pairing != null) Text("Eşleşiyor… Telefonda ve bilgisayarda çıkan eşleşme isteğini onaylayın.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Yakındaki cihazlar", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -219,7 +230,7 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
             Text("Eşleşmiş cihazlar", style = MaterialTheme.typography.labelLarge)
             if (bonded.isEmpty()) Text("Yok.", style = MaterialTheme.typography.bodySmall)
             bonded.forEach { b ->
-                DeviceRow(kindIcon(b.kind.name), b.name, b.kind.title) { hub.keyboard.connect(b.address); onDismiss() }
+                DeviceRow(kindIcon(b.kind.name), b.name, b.kind.title) { hub.keyboard.connect(b.address) }
             }
             HorizontalDivider()
             Text(
@@ -231,6 +242,9 @@ fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
                     ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
                 }
             }) { Icon(Icons.Default.Visibility, null); Spacer(Modifier.width(8.dp)); Text("Telefonu 2 dakika görünür yap") }
+            OutlinedButton(onClick = {
+                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            }) { Icon(Icons.Default.Settings, null); Spacer(Modifier.width(8.dp)); Text("Telefonun Bluetooth ayarları (eşleşmeyi kaldır)") }
             Spacer(Modifier.height(16.dp))
         }
     }
