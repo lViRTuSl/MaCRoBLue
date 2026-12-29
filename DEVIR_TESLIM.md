@@ -66,7 +66,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 ## 7. İmza
 
-1.2.0'dan beri bütün sürümler aynı kalıcı anahtarla imzalanır. Anahtar depoda değildir; Actions gizli değerlerinin adları `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Bu değerler eksikse derleme debug anahtarına düşer; öyle bir APK yayınlanırsa kurulu uygulamalar güncellenemez. **Doğrulanmadı:** anahtarın GitHub dışında bir yedeği olup olmadığı.
+1.2.0'dan beri bütün sürümler aynı kalıcı anahtarla imzalanır. Anahtar depoda değildir; Actions gizli değerlerinin adları `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Bu değerler eksikse derleme debug anahtarına düşer; öyle bir APK yayınlanırsa kurulu uygulamalar güncellenemez. Anahtar dosyasını (`macroblue.jks`) 19 Aralık 2026'da sahibi kendi bilgisayarında üretti ve gizli değerleri kendisi ekledi; dosya onda. Öteki projelerin ortak yedek yerine henüz konmadı.
 
 ## 8. Sahibinin kararları
 
@@ -87,7 +87,8 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 1. 1.3.6'nın Surface denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
 2. Sonraki yayından önce `CHANGELOG_LATEST.md`.
-3. PR #1, `iletisim` ve `gh-pages` kalıntılarına ne olacağı (sahibine sorulacak).
+3. İmza anahtarı dosyasının ortak yedek yerine alınması (sahibi bütün anahtarların tek ortak yerde durmasını istiyor).
+4. PR #1, `iletisim` ve `gh-pages` kalıntılarına ne olacağı (sahibine sorulacak).
 
 ## 11. İş günlüğü
 
