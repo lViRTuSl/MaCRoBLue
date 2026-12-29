@@ -95,6 +95,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 En yeni üstte. Her iş buraya tarihli olarak eklenir.
 
 - **2026-12-30** Devir belgesi, `AGENTS.md` ve `CLAUDE.md` eklendi. Kod değişmedi, sürüm çıkmadı.
+- **2026-12-30** Belgeler sahibinin onayıyla ana dala alındı.
 - **2026-12-26 · 1.3.6** Windows uyumu (QoS, rapor yanıtları), eşleştirmeyi uygulamanın yürütmesi, geçici ad. Surface'te denenmedi.
 - **2026-12-26 · 1.3.5** Sessiz kalma giderildi: 15 sn zaman aşımı, neden kartı, bağlantı tanısı; yeni eşleşen bilgisayarın kendi bağlantısı kabul edilir.
 - **2026-12-21 · 1.3.4** Bütün ekranlar tek sayfa; ek tuşlar panellerde; yön halkasına binen kart kaldırıldı.
