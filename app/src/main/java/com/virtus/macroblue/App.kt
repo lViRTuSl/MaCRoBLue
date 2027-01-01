@@ -53,15 +53,16 @@ class Hub(context: Context) {
         keyboard.selected = { settings().lastHost }
         keyboard.saved = { a -> settings().devices.firstOrNull { it.address == a } }
         keyboard.autoConnect = { settings().autoReconnect }
-        bluetooth.onHostConnected = { addr -> rememberDevice(addr) }
-        bluetooth.onSelect = { addr -> if (settings().lastHost != addr) store.updateSettings { it.copy(lastHost = addr) } }
+        keyboard.onSwitch = { engine.stopAll(); typer.cancel() }
+        bluetooth.onHostConnected = { addr -> keyboard.bluetoothSelected(); rememberDevice(addr) }
+        bluetooth.onSelect = { addr -> if (settings().lastHost != addr) store.updateSettings { it.copy(lastHost = addr) }; if (!addr.startsWith(TV_PREFIX)) keyboard.bluetoothSelected() }
         bluetooth.onBeforeConnect = { discovery.stop() }
         bluetooth.selectedAddress = { settings().lastHost?.takeIf { !it.startsWith(TV_PREFIX) } }
         bluetooth.savedKind = { a -> keyboard.saved(a)?.let { d -> runCatching { DeviceKind.valueOf(d.kind) }.getOrNull() } }
         bluetooth.autoConnectEnabled = { settings().autoReconnect }
-        bluetooth.onHostDisconnected = { engine.stopAll() }
+        bluetooth.onHostDisconnected = { if (!keyboard.isTv) engine.stopAll() }
         androidTv.onConnected = { addr -> keyboard.tvConnected(addr); rememberDevice(addr) }
-        androidTv.onDisconnected = { engine.stopAll() }
+        androidTv.onDisconnected = { if (keyboard.isTv) engine.stopAll() }
         androidTv.onHost = { addr, host -> store.updateSettings { s -> s.copy(devices = s.devices.map { if (it.address == addr) it.copy(host = host) else it }) } }
         // Önceki oturumda geçici ad kaldıysa asıl adı geri koy.
         if (store.state.value.settings.savedBtName != null) pairingName(false)
@@ -106,7 +107,9 @@ class Hub(context: Context) {
             )
             st.copy(
                 lastHost = addr,
-                devices = (listOf(dev) + st.devices.filterNot { it.address == addr }).take(20),
+                // Sıra sabit kalır: cihazlar arasında gidip gelirken kartlar yer değiştirmesin. 20'yi aşarsa en eskisi düşer.
+                devices = (if (old != null) st.devices.map { if (it.address == addr) dev else it } else st.devices + dev)
+                    .let { l -> if (l.size <= 20) l else l - l.minBy { it.lastUsed } },
                 tab = if (dev.tab >= 0) dev.tab else st.tab,
             )
         }
@@ -122,8 +125,9 @@ class Hub(context: Context) {
         st.copy(devices = st.devices.map { if (it.address == addr) it.copy(name = name.ifBlank { it.name }) else it })
     }
 
-    fun forgetDevice(addr: String) = store.updateSettings { st ->
-        st.copy(devices = st.devices.filterNot { it.address == addr }, lastHost = st.lastHost.takeIf { it != addr })
+    fun forgetDevice(addr: String) {
+        if (keyboard.status.value.hostAddress == addr) keyboard.disconnect()
+        store.updateSettings { st -> st.copy(devices = st.devices.filterNot { it.address == addr }, lastHost = st.lastHost.takeIf { it != addr }) }
     }
 
     val layout: HostLayout

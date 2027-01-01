@@ -90,7 +90,11 @@ fun kindIcon(kind: String): ImageVector = when (kind) {
 fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertical: Boolean = false, onAdd: () -> Unit) {
     var menuFor by remember { mutableStateOf<String?>(null) }
     var renameFor by remember { mutableStateOf<SavedDevice?>(null) }
+    val btSt by hub.keyboard.bt.status.collectAsStateWithLifecycle()
+    val tvSt by hub.keyboard.tv.status.collectAsStateWithLifecycle()
     val chip: @Composable (SavedDevice) -> Unit = { d ->
+        // Seçili değil ama bağlantısı açık: dokununca beklemeden geçilir.
+        val warm = listOf(btSt, tvSt).any { it.state == HidState.CONNECTED && it.hostAddress == d.address }
         val active = status.hostAddress == d.address
         val connected = active && status.state == HidState.CONNECTED
         val connecting = active && status.state == HidState.CONNECTING
@@ -117,7 +121,7 @@ fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertica
                     Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium, color = if (connected) Color.White else c.onSurface)
                     Text(
-                        (if (d.address.startsWith(TV_PREFIX)) "Wi\u2011Fi · " else "") + when { connected -> "Bağlı"; connecting -> "Bağlanıyor…"; else -> "Dokun: bağlan" },
+                        (if (d.address.startsWith(TV_PREFIX)) "Wi\u2011Fi · " else "") + when { connected -> "Bağlı"; connecting -> "Bağlanıyor…"; warm -> "Hazır"; else -> "Dokun: bağlan" },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (connected) Color.White.copy(alpha = 0.85f) else c.onSurfaceVariant,
                     )
@@ -289,7 +293,7 @@ private fun BluetoothAdd(hub: Hub, mode: AddMode) {
         hub.keyboard.prepareBluetoothPairing()
         bt.start()
         hub.discovery.error.value = null
-        onDispose { hub.discovery.stop(); hub.pairingName(false); bt.endPairing() }
+        onDispose { hub.discovery.stop(); hub.pairingName(false); hub.keyboard.endBluetoothPairing() }
     }
     // Klavye hizmeti açılmadan eşleşen cihaz telefonu klavye değil "telefon" olarak kaydeder; bu yüzden önce hizmet, sonra eşleşme.
     LaunchedEffect(ready) { if (ready) { hub.pairingName(true); visible() } }

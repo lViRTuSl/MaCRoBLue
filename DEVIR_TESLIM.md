@@ -1,6 +1,6 @@
 # MaCRoBLue: devir teslim belgesi
 
-Son güncelleme: 2027-01-02 · Yayındaki sürüm: **1.4.1** (2 Ocak 2027) · Depo: `lViRTuSl/MaCRoBLue` (herkese açık) · Paket: `com.virtus.macroblue`
+Son güncelleme: 2027-01-02 · Yayındaki sürüm: **1.5.0** (2 Ocak 2027) · Depo: `lViRTuSl/MaCRoBLue` (herkese açık) · Paket: `com.virtus.macroblue`
 
 Bu belge projeyi hiç bilmeyen birinin ya da bir yapay zekânın kaldığı yerden devam edebilmesi içindir. Yapay zekâ kuralları `AGENTS.md` dosyasındadır. Doğrulanmayan şeyler açıkça işaretlidir.
 
@@ -14,8 +14,9 @@ Projenin yönü iki kez değişti:
 
 ## 2. Şu anki durum
 
-- `main` = 1.4.1. Bağlantı katmanı 1 Ocak 2027'de baştan yazıldı.
-- **Sonucu beklenen iş:** 1.4.0 Surface'te (Windows 11) denendi, klavye hizmeti açılmadığı için bağlanmadı; 1.4.1 bunu düzeltir, henüz gerçek cihazda denenmedi. TV ve tablet denemesi de bekleniyor. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
+- `main` = 1.5.0. Bağlantı katmanı 1 Ocak 2027'de baştan yazıldı.
+- **Doğrulanan:** 1.4.1 ile Surface (Windows 11) bağlandı (sahibi denedi).
+- **Sonucu beklenen iş:** 1.5.0'ın cihazlar arası geçişi, Android TV ve tablet gerçek cihazda henüz denenmedi. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
 - Dallar: `iletisim` ve açık PR #1, kaldırılan dış program bağlantısının iletişim yeriydi; `gh-pages` eski ESP32 yükleme sayfasıdır. İkisi de bugünkü uygulamayla ilgisizdir, sahibine sorulmadan silinmez.
 
 ## 3. Depo haritası
@@ -47,6 +48,7 @@ Kotlin + Jetpack Compose, minSdk 28 (Android 9), targetSdk 35, JDK 17, Gradle 8.
 - **Bağlanma kuralı:** yalnız kullanıcının seçtiği profile bağlanır. Seçilmemiş cihaz kendiliğinden bağlanırsa reddedilir. İstisna: ekleme penceresi açıkken (180 sn) yeni cihaz kabul edilir.
 - **Kim önce bağlanır (1.4.0'ın özü):** yeni eşleşmede telefon bağlanmaz, `awaitHost` karşı cihazı bekler (bilgisayar 10 sn, diğerleri 7 sn), gelmezse telefondan dener. Neden: AOSP 2024'te "Disallow unexpected incoming HID connections" düzeltmesini aldı (system/bt `6c3bb34`, Bug 308429049); karşıdaki Android kendisinin istemediği HID bağlantısını kabul etmez ya da kısa süre sonra atar. Windows da eşleşmeden sonra kendisi bağlanır, aynı anda telefondan bağlanmak çakışabilir.
 - **HID kaydı (1.4.1):** `HidDeviceService.registerApp` kayıt sahibini (`mUserUid`) yerel katmandan önce yazar ve başarısız olursa geri almaz; yerel katman da eski kayıt kapanırken (`app_registered` eşzamansız temizlenir) yeni kaydı reddeder. Sonuç: tek bir erken istek hizmeti kalıcı "dolu" bırakır. Bu yüzden her ret ya da 8 sn sessizlikten sonra `releaseStale` önce `unregisterApp` çağırır, sonra artan aralıkla en çok 7 kez yeniden kaydolur. Kayıt sürerken ikinci istek yapılmaz. `ready` açılmadan ekleme penceresi telefonu görünür yapmaz: kayıtsızken eşleşen Windows telefonu klavye saymaz.
+- **Cihaz değiştirme (1.5.0):** `DeviceLink.connect` tek giriştir. Önce `onSwitch` makroları ve bekleyen yazıyı keser, sonra eski yol tuşlarını bırakıp susar (`muted`, `releaseAll`), sonra yenisi seçilir. Wi-Fi TV ve bir Bluetooth cihazı aynı anda açık kalabilir: seçili olmayan arkada bekler (`background`), tuş almaz, **koparsa kendiliğinden yeniden bağlanmaz** (sahibinin "yalnız seçilene bağlan" kararı). Arkadaki TV oturumu en çok 10 dakika açık tutulur. İki Bluetooth cihazı arasında eski bağlantı kapanıp yenisi açılır. Kart sırası sabittir.
 - **Durum makinesi:** bütün bağlantı durumu ana iş parçacığında; her gecikmeli iş `gen` sayacıyla geçerliliğini denetler. En çok 4 deneme (12 sn zaman aşımı). 6 saniyeden kısa süren bağlantı iki kez olursa `DROPPED` sayılır ve çözüm kartı çıkar. Yanıt vermeyen cihaz 30 sn'den 5 dakikaya uzayan aralıkla sessizce yeniden denenir.
 - **Tek HID bağlantısı:** Android aynı anda tek cihaza HID bağlantısı taşır; cihaz değiştirirken ve yeni cihaz eklerken önce eldeki bağlantı kapatılır.
 - **Android TV (Wi-Fi):** Android TV Remote protokolü v2. mDNS `_androidtvremote2._tcp`, eşleşme 6467, kumanda 6466, karşılıklı TLS, uzunluk önekli protobuf. Telefonun kimliği `filesDir/tv_identity` içindeki kendinden imzalı sertifikadır; silinirse TV'ler yeniden kod ister. Profil adresi `tv:<ağdaki ad>`, IP değişirse adla yeniden bulunur. TV'de imleç yoktur; touchpad yön tuşuna çevrilir. Alan numaraları açık kaynak androidtvremote2 projesinden, kod özeti Google'ın polo kaynağından alındı.
@@ -84,7 +86,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 ## 9. Bilinen sorunlar ve doğrulanmayanlar
 
-- 1.4.1: gerçek cihazda denenmedi. Takılı kayıt açıklaması AOSP kaynağına ve hata ekranına dayanır, telefondan günlük alınmadı.
+- 1.5.0: cihazlar arası geçiş gerçek cihazda denenmedi, yalnız benzetimle. Takılı kayıt açıklaması AOSP kaynağına ve hata ekranına dayanır, telefondan günlük alınmadı.
 - 1.4.0 TV ve tablette denenmedi. TV'nin bağlantıyı neden kestiği kaynak koda ve ekran görüntülerine dayanan çıkarımdır, TV'den günlük alınmadı.
 - TV'de Türkçe ve büyük harf yazımı metin iletisiyle gider; gerçek TV'deki davranışı (ekleme mi, değiştirme mi) bilinmiyor.
 - Telefondaki eşleşmeyi silme gizli `removeBond` çağrısıyladır; sistem izin vermezse Bluetooth ayarları açılır.
@@ -93,7 +95,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 ## 10. Açık işler
 
-1. 1.4.1'in Windows 11, TV ve tablet denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
+1. 1.5.0'ın geçiş, TV ve tablet denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
 2. İmza anahtarı dosyasının ortak yedek yerine alınması (sahibi bütün anahtarların tek ortak yerde durmasını istiyor).
 3. PR #1, `iletisim` ve `gh-pages` kalıntılarına ne olacağı (sahibine sorulacak).
 
@@ -101,6 +103,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 En yeni üstte. Her iş buraya tarihli olarak eklenir.
 
+- **2027-01-02 · 1.5.0** Sahibi 1.4.1'in Surface'te bağlandığını bildirdi; aynı tür hataların TV ve tablette olmamasını ve üstten cihaz değiştirerek TV ile bilgisayar arasında gidip gelmeyi istedi. Geçiş yukarıdaki gibi kuruldu. Bulunan hatalar: NSD çözümlemesi takılınca TV listesinin boş kalması, adres aramasının pencerenin aramasını kesmesi, iptal edilen eşleşmenin sürmesi, ölü TV oturumunun kullanılması, süren Bluetooth denemesinin yenisini kesmesi, bırakılırken basılan tuşun eski cihaza gitmesi, makro ve yazının yeni cihaza taşması, TV seçiliyken Bluetooth ekleme penceresinin kapanması. Deneme: `HidKeyboard`, `DeviceLink` ve `AndroidTv` masaüstünde, Android'in HID kurallarını taklit eden sahte sınıflar ve sahte TV ile 16 adımlık senaryoda hatasız çalıştı (TV ses, bilgisayarda tık, TV'de kanal; bilgisayar-tablet; hızlı dokunma; ulaşılamayan cihaz; arkada kopma). Gerçek cihazda denenmedi.
 - **2027-01-02 · 1.4.1** Sahibi Surface'te denedi: eşleşti ama Windows "Diğer cihazlar / Bağlı değil" gösterdi, telefonda "Klavye hizmeti açılamadı" çıktı. Neden: takılı HID kaydı (bölüm 4). Kayıt bırakıp yeniden deneme, tek seferde tek kayıt, hizmet hazır olmadan eşleştirmeyi kapatma, 100 satırlık tanı günlüğü. Yalnız derlendi, gerçek cihazda denenmedi.
 - **2027-01-01 · 1.4.0** Sahibi "4K SMART TV" bağlanıp kopuyor diye bildirdi; her modern cihazda çalışan kumanda istedi ve sormadan yayınlamayı onayladı. Bluetooth bağlantısı durum makinesi olarak yeniden yazıldı, Android TV için Wi-Fi yolu eklendi (Bluetooth'ta yeni Android'lerin reddi aşılamadığı için), ekleme penceresi ve hata kartı türe göre ayrıldı. Ayrıca düzeltilenler: 15 sn'lik eski zamanlayıcının yeni denemeyi kesmesi, açılışta çifte kayıt, arama sürerken bağlanma, pencere açıkken uygulama kapanırsa sonraki açılışta çökme. Deneme: TV protokolü JVM'de, Python ile yazılmış sahte TV'ye karşı (TLS 1.2 ve 1.3; eşleşme, yanlış kod, tuş, metin, reddedilme) geçti; gerisi yalnız derlendi. Gerçek cihazda denenmedi. Commit `4964039` ve `ed41bab`; yayın sahibinin isteğiyle GitHub sürüm sayfasından `ed41bab` üzerinde açıldı.
 - **2026-12-30** Devir belgesi, `AGENTS.md` ve `CLAUDE.md` eklendi. Kod değişmedi, sürüm çıkmadı.

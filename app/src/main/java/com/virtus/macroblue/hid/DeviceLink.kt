@@ -36,7 +36,11 @@ class DeviceLink(scope: CoroutineScope, val bt: HidKeyboard, val tv: AndroidTv) 
     var autoConnect: () -> Boolean = { true }
     private var tvPaused = false
 
+    /** Bluetooth ekleme penceresi açık: uygulama öne gelince TV'ye dönülmesin. */
+    private var adding = false
+
     fun start() {
+        if (adding) { bt.start(); return }
         val sel = selected()
         if (sel?.startsWith(TV_PREFIX) == true) {
             tvMode.value = true
@@ -49,23 +53,43 @@ class DeviceLink(scope: CoroutineScope, val bt: HidKeyboard, val tv: AndroidTv) 
 
     fun stop() { tv.disconnect(); tv.status.value = HidStatus(); bt.stop() }
 
+    /** Seçili cihaz değişiyor: makro ve yarım kalan yazı yeni cihaza taşmasın (App bağlar). */
+    var onSwitch: () -> Unit = {}
+
+    /**
+     * Seçilen cihaza geçer. Tuşlar o andan sonra yalnız bu cihaza gider. Wi-Fi TV ile bir Bluetooth cihazı aynı anda açık
+     * kalabilir, geçiş anında olur; iki Bluetooth cihazı arasında Android tek bağlantı taşıdığı için yeniden bağlanılır.
+     */
     fun connect(address: String) {
+        if (address != status.value.hostAddress) onSwitch()
         if (address.startsWith(TV_PREFIX)) {
             val d = saved(address) ?: return
             bt.standby(address)
             tvMode.value = true; tvPaused = false
             tv.connect(d)
         } else {
-            tv.disconnect()
+            tv.toBackground()
             tvMode.value = false
             bt.connect(address)
         }
     }
 
     /** TV eşleşince kumanda doğrudan TV'den bağlanır; Bluetooth tarafı bırakılır. */
-    fun tvConnected(address: String) { bt.standby(address); tvMode.value = true; tvPaused = false }
+    fun tvConnected(address: String) {
+        if (!isTv) onSwitch()
+        bt.standby(address); tvMode.value = true; tvPaused = false
+    }
+    /** Bluetooth cihazı seçildi ya da kendisi bağlandı. */
+    fun bluetoothSelected() { if (isTv) { onSwitch(); tv.toBackground(); tvMode.value = false } }
     /** Bluetooth ile cihaz ekleniyor: eldeki bağlantı bırakılır, telefon yeni cihazı bekler. */
-    fun prepareBluetoothPairing() { tv.disconnect(); tvMode.value = false; bt.prepareForPairing() }
+    fun prepareBluetoothPairing() { adding = true; onSwitch(); tv.toBackground(); tvMode.value = false; bt.prepareForPairing() }
+    /** Ekleme penceresi kapandı: yeni cihaz gelmediyse seçili cihaza (TV ise TV'ye) dön. */
+    fun endBluetoothPairing() {
+        adding = false
+        bt.endPairing()
+        val sel = selected()
+        if (sel?.startsWith(TV_PREFIX) == true && bt.idle) connect(sel)
+    }
 
     fun disconnect() { if (isTv) { tvPaused = true; tv.disconnect() } else bt.disconnect() }
     fun clearFailure() { bt.failure.value = null; tv.failure.value = null }

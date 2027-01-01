@@ -179,7 +179,8 @@ class TvIdentity(val key: PrivateKey, val cert: X509Certificate) {
 
 /** [start] TV'nin ekranına kod getirir, [finish] kodu doğrular. Engelleyicidir; arka planda çağrılır. */
 class TvPairing(private val id: TvIdentity, private val host: String, private val clientName: String, private val port: Int = TV_PAIR_PORT) {
-    private var sock: SSLSocket? = null
+    @Volatile private var sock: SSLSocket? = null
+    @Volatile private var closed = false
 
     private fun outer() = Pb().int(1, 2).int(2, 200)
     private fun send(m: Pb) { sock!!.outputStream.apply { write(m.framed()); flush() } }
@@ -194,6 +195,7 @@ class TvPairing(private val id: TvIdentity, private val host: String, private va
 
     fun start() {
         sock = id.connect(host, port)
+        if (closed) { close(); throw IOException("Vazgeçildi") }  // bağlanırken iptal edildi: TV'de kod çıkmasın
         send(outer().msg(10, Pb().str(1, "atvremote").str(2, clientName)))
         recv(11)
         send(outer().msg(20, Pb().msg(1, hexCode).int(3, 1)))
@@ -215,7 +217,7 @@ class TvPairing(private val id: TvIdentity, private val host: String, private va
     }
 
     /** Kod beklenirken soket açık kalır; okuma yapılmadığı için zaman aşımı olmaz. */
-    fun close() { runCatching { sock?.close() }; sock = null }
+    fun close() { closed = true; runCatching { sock?.close() }; sock = null }
 
     companion object {
         private fun strip(n: BigInteger) = n.abs().toByteArray().let { b -> b.copyOfRange(b.indexOfFirst { it.toInt() != 0 }.coerceAtLeast(0), b.size) }
@@ -239,6 +241,9 @@ class TvSession(private val id: TvIdentity, private val host: String, private va
     private var features = FEATURES
     private var imeCounter = 0
     private var fieldCounter = 0
+    @Volatile private var lastRx = 0L
+    /** TV 5 sn'de bir yoklar; son 12 sn'de ses çıkmadıysa bağlantı büyük olasılıkla ölüdür. */
+    val alive: Boolean get() = ready && !closed && System.nanoTime() - lastRx < 12_000_000_000L
 
     /** Hata olursa fırlatır: TvAuthException = eşleşme gerekli, diğer IOException = ağ sorunu / kopma. */
     fun run(onReady: () -> Unit) {
@@ -249,6 +254,7 @@ class TvSession(private val id: TvIdentity, private val host: String, private va
             s.soTimeout = 20_000  // TV 5 sn'de bir yoklar; 20 sn sessizlik = kopmuş
             while (!closed) {
                 val m = PbMsg.read(s.inputStream)
+                lastRx = System.nanoTime()
                 when {
                     m.has(1) -> {
                         m.msg(1)?.int(1)?.let { features = FEATURES and it }

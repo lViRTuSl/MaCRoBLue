@@ -63,9 +63,14 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
     private var listener: NsdManager.DiscoveryListener? = null
     private val queue = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
+    private var resolveNo = 0
+    /** Aramayı isteyenler (ekleme penceresi, adres bulma): biri bitince ötekinin araması kesilmesin. */
+    private var searchers = 0
 
     fun search() {
+        searchers++
         if (listener != null) return
+        synchronized(queue) { queue.clear(); resolving = false; resolveNo++ }
         found.value = emptyList()
         val l = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(i: NsdServiceInfo) { synchronized(queue) { queue.add(i) }; resolveNext() }
@@ -79,13 +84,20 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
         runCatching { nsd.discoverServices("_androidtvremote2._tcp.", NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { listener = null }
     }
 
-    fun stopSearch() { listener?.let { l -> runCatching { nsd.stopServiceDiscovery(l) } }; listener = null }
+    fun stopSearch() {
+        searchers = (searchers - 1).coerceAtLeast(0)
+        if (searchers > 0) return
+        listener?.let { l -> runCatching { nsd.stopServiceDiscovery(l) } }; listener = null
+    }
 
     /** Eski Android'ler aynı anda tek çözümleme kabul eder; sırayla yapılır. */
     @Suppress("DEPRECATION")
     private fun resolveNext() {
         val i = synchronized(queue) { if (resolving) return; queue.removeFirstOrNull()?.also { resolving = true } } ?: return
-        fun done() { synchronized(queue) { resolving = false }; resolveNext() }
+        val no = synchronized(queue) { ++resolveNo }
+        fun done() { synchronized(queue) { if (no != resolveNo) return; resolving = false }; resolveNext() }
+        // Android bazen hiç yanıt vermez; tek takılan çözümleme bütün TV'leri listeden düşürmesin.
+        scope.launch { delay(4_000); done() }
         runCatching {
             nsd.resolveService(i, object : NsdManager.ResolveListener {
                 override fun onServiceResolved(r: NsdServiceInfo) {
@@ -103,11 +115,9 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
 
     /** Kayıtlı TV'nin ağdaki güncel adresi (yönlendirici adresi değiştirmiş olabilir). */
     private suspend fun locate(name: String): String? {
-        val mine = listener == null
-        if (mine) search()
-        val h = withTimeoutOrNull(5000) { found.mapNotNull { l -> l.firstOrNull { it.name == name }?.host }.first() }
-        if (mine && pairing.value == TvPair.Idle) stopSearch()
-        return h
+        search()
+        try { return withTimeoutOrNull(5000) { found.mapNotNull { l -> l.firstOrNull { it.name == name }?.host }.first() } }
+        finally { stopSearch() }
     }
 
     // ---- Eşleşme ----
@@ -159,11 +169,29 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
     // ---- Bağlantı ----
 
     private var job: Job? = null
+    private var idleJob: Job? = null
+    private var background = false
+
+    /**
+     * Başka cihaz seçildi: tuşları bırak. Kurulu oturum hızlı dönüş için açık kalır (pil için en çok 10 dakika),
+     * süren bağlanma denemesi durur.
+     */
+    fun toBackground() {
+        releaseAll()
+        background = true
+        idleJob?.cancel()
+        if (!isConnected) disconnect() else idleJob = scope.launch { delay(600_000); if (background) disconnect() }
+    }
+
     @Volatile private var session: TvSession? = null
     val isConnected get() = session != null && status.value.state == HidState.CONNECTED
 
     fun connect(d: SavedDevice) {
-        if (isConnected && status.value.hostAddress == d.address) return
+        background = false; idleJob?.cancel()
+        if (isConnected && status.value.hostAddress == d.address && session?.alive == true) {
+            onConnected(d.address)  // arkada açık duran bağlantıya dönüş
+            return
+        }
         disconnect()
         failure.value = null
         status.value = HidStatus(HidState.CONNECTING, d.name, d.address)
@@ -188,8 +216,9 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
                 session = null
                 releaseAll()
                 log("${d.name}: " + if (err != null) "${err.javaClass.simpleName}: ${err.message}" else "ağda bulunamadı ya da kapandı")
+                if (background) { status.value = HidStatus(HidState.READY); return@launch }  // seçili değil: kendiliğinden bağlanma
                 if (was) { onDisconnected(); tries = 0; authFails = 0 }
-                if (err is TvAuthException && ++authFails >= 2) {
+                if (err is TvAuthException && ++authFails >= 3) {
                     fail(d, FailReason.NOT_BONDED, "${d.name} bu telefonu tanımıyor. \"Yeniden eşleştir\"e dokunup TV'de çıkan kodu yazın.")
                     return@launch
                 }
@@ -258,7 +287,8 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
     fun type(c: Char) {
         val s = session ?: return
         val k = charKey(c)
-        sender.execute { if (k != 0) s.key(k) else s.text(c.toString()); Thread.sleep(25) }
+        sender.execute { if (k != 0) s.key(k) else s.text(c.toString()) }
+        Thread.sleep(25)  // yazıcı iş parçacığında: cihaz değişince kalan harfler hiç kuyruğa girmez
     }
 
     fun tap(code: Int) = key(code)

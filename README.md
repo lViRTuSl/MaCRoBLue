@@ -10,7 +10,7 @@ Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth kla
    - **Bilgisayar, tablet, diğer (Bluetooth):** uygulama telefonu "MaCRoBLue Klavye-Mouse" adıyla görünür yapar. Karşı cihazın Bluetooth ayarlarından bu adı seçip iki ekranda onaylayın; bağlantı kendiliğinden kurulur.
 
 ## Kullanım
-- **Cihaz şeridi (üstte, tablette yanda):** bağlanılan her cihaz profil olarak kaydedilir. Dokununca o cihaza geçer; basılı tutunca ad değiştir / bağlantıyı kes / kaldır. Her cihaz en son kullandığınız ekranla açılır.
+- **Cihaz şeridi (üstte, tablette yanda):** bağlanılan her cihaz profil olarak kaydedilir. Dokununca o cihaza geçer ve tuşlar yalnız ona gider; TV ile bilgisayar arasında geçiş beklemeden olur, iki Bluetooth cihazı arasında kısa bir yeniden bağlanma vardır; basılı tutunca ad değiştir / bağlantıyı kes / kaldır. Her cihaz en son kullandığınız ekranla açılır.
 - **Kumanda:** yön tuşları, Tamam, geri, ana sayfa, menü, güç, ses, sessiz, kanal, oynat/duraklat, ileri/geri sar, önceki/sonraki, parlaklık, arama.
 - **Touchpad:** tek parmak imleç, dokun = tık, iki parmakla dokun = sağ tık, üç parmak = orta tık, iki parmak kaydırma, basılı tutup kaydır = sürükle; sağda kaydırma şeridi, altta sol/orta/sağ tuşlar.
 - **TV'de touchpad:** kaydırma yön tuşu, dokunma Tamam, iki parmak geri, üç parmak ana ekran.

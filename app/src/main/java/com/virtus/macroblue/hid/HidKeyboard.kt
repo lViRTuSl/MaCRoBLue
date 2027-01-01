@@ -86,6 +86,11 @@ class HidKeyboard(private val context: Context) {
     private var attempt = 0
     private var gen = 0
     private var inFlight = false
+    private var inFlightDevice: BluetoothDevice? = null
+    /** Başka yoldaki cihaz (Wi-Fi TV) seçili: eldeki bağlantı açık durur ama tuş gitmez, koparsa kendiliğinden yenilenmez. */
+    private var background = false
+    /** Tuş gönderimi kapalı: cihaz bırakılıyor ya da seçili değil. */
+    @Volatile private var muted = false
     private var silent = false
     private var silentWait = 30_000L
     private var paused = false
@@ -95,12 +100,13 @@ class HidKeyboard(private val context: Context) {
     private var acceptNewUntil = 0L
     /** Cihaz eklerken bırakılan eski cihaz; kendiliğinden geri bağlanıp eklemeyi bozmasın. */
     private var avoid: String? = null
+    private var pairingOpen = false
 
     private val lock = Any()
     private val keyCounts = LinkedHashMap<Int, Int>()
     private val modCounts = IntArray(8)
 
-    val isConnected: Boolean get() = host != null && _status.value.state == HidState.CONNECTED
+    val isConnected: Boolean get() = host != null && !muted && _status.value.state == HidState.CONNECTED
     val accepting: Boolean get() = System.currentTimeMillis() < acceptNewUntil
 
     /** Yalnız şu anki adım hâlâ geçerliyse çalışan gecikmeli iş. */
@@ -222,14 +228,23 @@ class HidKeyboard(private val context: Context) {
 
     /** Kullanıcının seçtiği cihaza bağlan. */
     fun connect(address: String) = onMain {
-        if (host?.address == address && !expectDrop) return@onMain
+        if (host?.address == address && !expectDrop) {
+            if (background) {
+                // Arkada açık duran bağlantıya dönüş: yeniden bağlanmak gerekmez.
+                background = false; muted = false
+                aim(address)
+                onSelect(address)
+                onHostConnected(address)
+            }
+            return@onMain
+        }
         onSelect(address)
         aim(address)
         begin()  // cihaz tam ayrılıyorsa kapanınca yeniden bağlanılır
     }
 
     private fun aim(address: String) {
-        avoid = null
+        avoid = null; background = false
         target = address; attempt = 0; quickDrops = 0; silent = false; silentWait = 30_000; paused = false
         failure.value = null
     }
@@ -247,20 +262,43 @@ class HidKeyboard(private val context: Context) {
         later(if (kindOf(address) == DeviceKind.COMPUTER) 10_000 else 7_000) { begin() }
     }
 
-    /** Başka bir yola (Wi-Fi TV) geçildi: bağlantıyı bırak, kendiliğinden bağlanma. */
-    fun standby(newSelection: String) = onMain { onSelect(newSelection); drop(); target = null; gen++; inFlight = false; failure.value = null }
+    /** Wi-Fi TV seçildi: tuşları bırak ve sus. Kurulu bağlantı geri dönüş için açık kalır, süren deneme bırakılır. */
+    fun standby(newSelection: String) = onMain {
+        onSelect(newSelection)
+        if (!expectDrop) releaseAll()
+        muted = true; background = true
+        gen++; silent = false; failure.value = null
+        cancelInFlight(null)
+        if (host == null || expectDrop) {
+            target = null
+            if (registered && host == null) setState(HidState.READY, null)
+        }
+    }
+
+    /** Ne bağlı ne bağlanıyor. */
+    val idle: Boolean get() = host == null && target == null
+
+    /** Süren bağlanma isteği başka cihaz içinse iptal et; yoksa yenisinin önünü keser. */
+    @SuppressLint("MissingPermission")
+    private fun cancelInFlight(keep: String?) {
+        val d = inFlightDevice ?: return
+        if (d.address == keep) return
+        if (inFlight) try { hid?.disconnect(d) } catch (_: SecurityException) {}
+        inFlight = false; inFlightDevice = null
+    }
 
     /** Yeni cihaz eklenecek: eldeki bağlantıyı bırak (Android tek HID bağlantısı taşır) ve 3 dakika yeni cihazı kabul et. */
     fun prepareForPairing() = onMain {
         acceptNewUntil = System.currentTimeMillis() + 180_000
         avoid = host?.address
-        drop(); gen++; inFlight = false; silent = false; target = null; failure.value = null
+        background = false; pairingOpen = true
+        drop(); gen++; cancelInFlight(null); silent = false; target = null; failure.value = null
         if (registered && host == null) setState(HidState.READY, null)
     }
 
     /** Ekleme penceresi kapandı: bir şey bağlanmadıysa seçili cihaza dön. */
     fun endPairing() = onMain {
-        avoid = null
+        avoid = null; pairingOpen = false
         acceptNewUntil = if (host != null) 0 else minOf(acceptNewUntil, System.currentTimeMillis() + 60_000)
         auto()
     }
@@ -279,7 +317,8 @@ class HidKeyboard(private val context: Context) {
     @SuppressLint("MissingPermission")
     private fun drop() {
         val d = host ?: return
-        releaseAll()
+        if (!muted) releaseAll()
+        muted = true  // kapanana kadar basılan tuş eski cihaza gitmesin
         expectDrop = true
         try { hid?.disconnect(d) } catch (_: SecurityException) {}
         // Sistem kapanışı bildirmezse takılı kalma.
@@ -295,6 +334,7 @@ class HidKeyboard(private val context: Context) {
     /** Hedefe bir bağlantı denemesi. */
     private fun begin() {
         gen++
+        if (background) { target = null; return }  // seçili cihaz başka yolda: kendiliğinden bağlanma
         val address = target ?: return
         if (hid == null || !registered) {
             setState(HidState.STARTING, null)
@@ -304,6 +344,7 @@ class HidKeyboard(private val context: Context) {
         val cur = host
         if (cur?.address == address) return
         onBeforeConnect()
+        cancelInFlight(address)
         val device = remote(address) ?: return
         if (!bonded(device)) { fail(device, FailReason.NOT_BONDED); return }
         if (cur != null) {
@@ -321,7 +362,7 @@ class HidKeyboard(private val context: Context) {
         if (!silent) setState(HidState.CONNECTING, if (attempt > 0) "Yeniden deneniyor (${attempt + 1}/$MAX_TRIES)" else null, deviceName(device), device.address)
         val st = try { h.getConnectionState(device) } catch (_: SecurityException) { BluetoothProfile.STATE_DISCONNECTED }
         if (st == BluetoothProfile.STATE_CONNECTED) { connected(device); return }
-        inFlight = true
+        inFlight = true; inFlightDevice = device
         val ok = st == BluetoothProfile.STATE_CONNECTING || try { h.connect(device) } catch (_: SecurityException) { false }
         log("${deviceName(device)}: bağlanma isteği ${attempt + 1} ${if (ok) "gönderildi" else "BAŞLATILAMADI"}")
         if (!ok) { inFlight = false; retry(device, FailReason.NO_ANSWER); return }
@@ -379,7 +420,7 @@ class HidKeyboard(private val context: Context) {
 
     private fun connected(device: BluetoothDevice) {
         gen++
-        inFlight = false; silent = false; attempt = 0; expectDrop = false; paused = false
+        inFlight = false; silent = false; attempt = 0; expectDrop = false; paused = false; background = false; muted = false
         host = device; target = device.address
         connectedAt = System.currentTimeMillis()
         failure.value = null
@@ -392,6 +433,11 @@ class HidKeyboard(private val context: Context) {
             val upMs = System.currentTimeMillis() - connectedAt
             host = null
             clearKeys()
+            if (background) {
+                expectDrop = false; target = null
+                setState(if (registered) HidState.READY else HidState.OFF, null)
+                return
+            }
             onHostDisconnected()
             if (expectDrop || paused) {
                 expectDrop = false
@@ -438,7 +484,7 @@ class HidKeyboard(private val context: Context) {
     /** Tüm tuşları bırakır (acil durdurma, bağlantı kopması). */
     fun releaseAll() = synchronized(lock) {
         keyCounts.clear(); modCounts.fill(0)
-        consumer(0, false)
+        consumer(0, false); system(0, false)
         if (mouseButtons != 0) { mouseButtons = 0; sendRel(0, 0, 0, 0) }
         sendLocked()
     }
@@ -451,7 +497,7 @@ class HidKeyboard(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun consumer(usage: Int, down: Boolean): Boolean = synchronized(lock) {
         val h = hid ?: return false
-        val d = host ?: return false
+        val d = host?.takeIf { !muted } ?: return false
         val u = if (down) usage else 0
         val r = byteArrayOf((u and 0xFF).toByte(), (u shr 8).toByte())
         try { h.sendReport(d, Descriptor.CONSUMER_ID, r) } catch (e: Exception) { Log.w(TAG, "consumer", e); false }
@@ -461,7 +507,7 @@ class HidKeyboard(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun system(bit: Int, down: Boolean): Boolean = synchronized(lock) {
         val h = hid ?: return false
-        val d = host ?: return false
+        val d = host?.takeIf { !muted } ?: return false
         val r = byteArrayOf(if (down) (1 shl bit).toByte() else 0)
         try { h.sendReport(d, Descriptor.SYSTEM_ID, r) } catch (e: Exception) { Log.w(TAG, "system", e); false }
     }
@@ -492,7 +538,7 @@ class HidKeyboard(private val context: Context) {
     @SuppressLint("MissingPermission")
     private fun sendRel(dx: Int, dy: Int, wheel: Int, pan: Int): Boolean {
         val h = hid ?: return false
-        val d = host ?: return false
+        val d = host?.takeIf { !muted } ?: return false
         val r = byteArrayOf(mouseButtons.toByte(), dx.toByte(), dy.toByte(), wheel.toByte(), pan.toByte())
         return try { h.sendReport(d, Descriptor.MOUSE_ID, r) } catch (e: Exception) { Log.w(TAG, "rel", e); false }
     }
@@ -509,7 +555,7 @@ class HidKeyboard(private val context: Context) {
     @SuppressLint("MissingPermission")
     private fun sendLocked(): Boolean {
         val h = hid ?: return false
-        val d = host ?: return false
+        val d = host?.takeIf { !muted } ?: return false
         return try { h.sendReport(d, Descriptor.REPORT_ID, currentReport()) } catch (e: Exception) {
             Log.w(TAG, "sendReport", e); false
         }
@@ -553,10 +599,12 @@ class HidKeyboard(private val context: Context) {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     // Kabul: hedef / seçili cihaz ya da cihaz ekleme süresi. Başka kayıtlı cihaz kendiliğinden bağlanamaz.
-                    val wanted = device.address == target || (!paused && device.address == selectedAddress()) || accepting
+                    // Pencere kapandıktan sonra süre yalnız henüz profili olmayan, yeni eşleşen cihaza tanınır.
+                    val newcomer = accepting && (pairingOpen || savedKind(device.address) == null)
+                    val wanted = device.address == target || (!paused && device.address == selectedAddress()) || newcomer
                     val blocked = device.address == avoid
                     val cur = host
-                    if (!wanted || blocked || (cur != null && cur.address != device.address)) {
+                    if (!wanted || blocked || (background && !newcomer) || (cur != null && cur.address != device.address)) {
                         log("${deviceName(device)} kendisi bağlanmak istedi, reddedildi (seçili cihaz başka)")
                         try { hid?.disconnect(device) } catch (_: SecurityException) {}
                     } else if (cur == null) connected(device)
