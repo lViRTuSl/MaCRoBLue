@@ -1,0 +1,8 @@
+<resources>
+    <!-- Bildirim kumandası: telefon açık da olsa koyu da olsa aynı görünür, tuşlar kendi zeminini taşır. -->
+    <color name="nc_bg">#141A33</color>
+    <color name="nc_fg">#FFFFFFFF</color>
+    <color name="nc_btn">#2C3561</color>
+    <color name="nc_accent">#5B7CFA</color>
+    <color name="nc_ripple">#55FFFFFF</color>
+</resources>

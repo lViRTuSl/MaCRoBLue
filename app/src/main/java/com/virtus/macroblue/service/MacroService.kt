@@ -18,7 +18,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.virtus.macroblue.MainActivity
 import com.virtus.macroblue.R
-import com.virtus.macroblue.hid.HidState
 import com.virtus.macroblue.hub
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -51,7 +50,7 @@ class MacroService : Service() {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
         try {
-            ServiceCompat.startForeground(this, NOTIF_ID, build("Başlatılıyor…", null), type)
+            ServiceCompat.startForeground(this, NOTIF_ID, QuickRemote.build(this, CHANNEL, null), type)
         } catch (e: Exception) {
             stopSelf(); return
         }
@@ -69,32 +68,28 @@ class MacroService : Service() {
             }
         }
         observer = hub.scope.launch {
-            combine(hub.keyboard.status, hub.engine.runs, hub.engine.countdown) { st, runs, cd -> Triple(st, runs.size, cd) }
-                .distinctUntilChanged()
-                .collect { (st, running, cd) ->
-                    val title = when (st.state) {
-                        HidState.CONNECTED -> "Bağlı: ${st.hostName ?: "cihaz"}"
-                        HidState.CONNECTING -> "Bağlanıyor…"
-                        HidState.READY -> "Bağlantı bekleniyor"
-                        HidState.BT_DISABLED -> "Bluetooth kapalı"
-                        else -> st.message ?: "Hazır değil"
-                    }
-                    val text = when {
-                        cd > 0 -> "Makrolar $cd sn içinde başlıyor"
-                        running > 0 -> "$running makro çalışıyor"
-                        else -> "Klavye, mouse ve kumanda hazır"
-                    }
-                    getSystemService(NotificationManager::class.java)
-                        .notify(NOTIF_ID, build(title, text, running > 0 || cd > 0))
-                }
+            combine(hub.keyboard.status, hub.engine.runs, hub.engine.countdown, hub.store.state) { st, runs, cd, saved ->
+                QuickState(
+                    st.copy(message = null), saved.settings.devices.map { it.copy(lastUsed = 0, tab = -1, host = null) }, saved.settings.lastHost,
+                    runs.size, cd, saved.rows.any { it.enabled && it.steps.isNotEmpty() },
+                )
+            }.distinctUntilChanged().collect {
+                getSystemService(NotificationManager::class.java).notify(NOTIF_ID, QuickRemote.build(this@MacroService, CHANNEL, it))
+            }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_TOGGLE -> hub.toggleAll()
+            null -> {}
             ACTION_STOP_ALL -> hub.engine.stopAll()
             ACTION_QUIT -> { quit(); return START_NOT_STICKY }
+            else -> {
+                // Bildirimdeki hızlı kumanda: tuş yalnız seçili ve bağlı cihaza gider.
+                QuickRemote.keyOf(intent.action)?.let { if (hub.isConnected) hub.typer.media(it) }
+                QuickRemote.deviceOf(intent.action)?.let { if (!(hub.isConnected && hub.keyboard.status.value.hostAddress == it)) hub.keyboard.connect(it) }
+            }
         }
         return START_STICKY
     }
@@ -135,39 +130,15 @@ class MacroService : Service() {
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
+        run {  // var olan kanalın adı da güncellenir; kullanıcının ayarları korunur
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Makro durumu", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Bağlantı ve çalışan makrolar"
+                NotificationChannel(CHANNEL, "Hızlı kumanda", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Seçili cihazın ses ve medya tuşları, bağlantı durumu"
                     setShowBadge(false)
                 },
             )
         }
     }
-
-    private fun build(title: String, text: String?, running: Boolean = false): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setContentIntent(open)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, if (running) "Durdur" else "Başlat", action(ACTION_TOGGLE, 1))
-            .addAction(0, "Kapat", action(ACTION_QUIT, 2))
-            .build()
-    }
-
-    private fun action(a: String, code: Int) = PendingIntent.getService(
-        this, code, Intent(this, MacroService::class.java).setAction(a),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     companion object {
         private const val CHANNEL = "macro"

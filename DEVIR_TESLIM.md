@@ -1,6 +1,6 @@
 # MaCRoBLue: devir teslim belgesi
 
-Son güncelleme: 2027-01-02 · Yayındaki sürüm: **1.5.0** (2 Ocak 2027) · Depo: `lViRTuSl/MaCRoBLue` (herkese açık) · Paket: `com.virtus.macroblue`
+Son güncelleme: 2027-01-02 · Yayındaki sürüm: **1.5.0** (2 Ocak 2027; yayını GitHub sürümler sayfasından doğrulayın) · Depo: `lViRTuSl/MaCRoBLue` (herkese açık) · Paket: `com.virtus.macroblue`
 
 Bu belge projeyi hiç bilmeyen birinin ya da bir yapay zekânın kaldığı yerden devam edebilmesi içindir. Yapay zekâ kuralları `AGENTS.md` dosyasındadır. Doğrulanmayan şeyler açıkça işaretlidir.
 
@@ -16,7 +16,7 @@ Projenin yönü iki kez değişti:
 
 - `main` = 1.5.0. Bağlantı katmanı 1 Ocak 2027'de baştan yazıldı.
 - **Doğrulanan:** 1.4.1 ile Surface (Windows 11) bağlandı (sahibi denedi).
-- **Sonucu beklenen iş:** 1.5.0'ın cihazlar arası geçişi, Android TV ve tablet gerçek cihazda henüz denenmedi. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
+- **Sonucu beklenen iş:** 1.5.0'ın bildirim kumandası ve cihazlar arası geçişi, Android TV ve tablet gerçek cihazda henüz denenmedi. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
 - Dallar: `iletisim` ve açık PR #1, kaldırılan dış program bağlantısının iletişim yeriydi; `gh-pages` eski ESP32 yükleme sayfasıdır. İkisi de bugünkü uygulamayla ilgisizdir, sahibine sorulmadan silinmez.
 
 ## 3. Depo haritası
@@ -32,7 +32,7 @@ app/src/main/java/com/virtus/macroblue/
   hid/KeyCatalog.kt, KeyNames.kt, Typer.kt   tuş kodları, klavye düzeni (TR Q), metin yazma
   macro/MacroEngine.kt, Model.kt  makro döngüleri ve bütün kalıcı veri modelleri
   data/Store.kt                state.json (makrolar + ayarlar + cihaz profilleri)
-  service/                     MacroService (ön plan servisi), kutucuk, açılışta başlatma
+  service/                     MacroService (ön plan servisi), QuickRemote (bildirimdeki kumanda), kutucuk, açılışta başlatma
   ui/                          MainScreen, RemotePane, TouchpadPane, KeyboardPane, RowCard (makro), Devices, QuickType, Settings, Theme
   update/Updater.kt            GitHub sürümünden kendini güncelleme
 .github/workflows/build.yml    derleme ve yayın
@@ -54,6 +54,7 @@ Kotlin + Jetpack Compose, minSdk 28 (Android 9), targetSdk 35, JDK 17, Gradle 8.
 - **Android TV (Wi-Fi):** Android TV Remote protokolü v2. mDNS `_androidtvremote2._tcp`, eşleşme 6467, kumanda 6466, karşılıklı TLS, uzunluk önekli protobuf. Telefonun kimliği `filesDir/tv_identity` içindeki kendinden imzalı sertifikadır; silinirse TV'ler yeniden kod ister. Profil adresi `tv:<ağdaki ad>`, IP değişirse adla yeniden bulunur. TV'de imleç yoktur; touchpad yön tuşuna çevrilir. Alan numaraları açık kaynak androidtvremote2 projesinden, kod özeti Google'ın polo kaynağından alındı.
 - **Windows uyumu (1.3.6):** QoS değerleri WearMouse örneğinden; bilinmeyen rapor isteğine açık hata; çıkış raporları kabul edilir; eşleştirirken telefon geçici olarak "MaCRoBLue Klavye-Mouse" adını alır, pencere kapanınca asıl adı geri gelir (`pairAsMacroblue`, `savedBtName`). Kaynaklar açılıp tek tek doğrulanmadı.
 - **Profil:** her cihazın adı, türü ve son kullanılan sekmesi saklanır; televizyonda kumanda, bilgisayarda touchpad açılır.
+- **Bildirim kumandası (1.5.0):** `service/QuickRemote.kt` ön plan servisinin bildirimini `RemoteViews` ile çizer (`notif_small`: cihaz adı + altı medya tuşu, toplam 48dp sınırı; `notif_big`: aynısı + TV satırı + en çok üç cihaz kartı). Komutlar `MacroService.onStartCommand`'a eylem adıyla gelir, bağlantı yoksa yok sayılır. Bilerek `MediaSession`/`MediaStyle` kullanılmaz: telefonun kendi müziği ve ses tuşları sahiplenilmesin. Bağlı değilken tuşlar gizlenir, "Bağlan" yalnız seçili cihazı dener. `RemoteViews`'a yalnız izinli görünümler (LinearLayout, ImageButton, TextView) konur; hatalı düzen ön plan servisini çökertir. Bildirim kendi koyu rengini taşır (`setColorized`, `values/notif_colors.xml`): Android renkli ön plan bildirimini en üstte tutar. Renksiz ilk denemede bildirim "Sessiz" bölüme düştü ve cihaz değişince içi boş kaldı; renkliyle ikisi de görülmedi. Kilit ekranında görünmesi telefonun sessiz bildirimleri gösterme ayarına bağlıdır.
 - **Makro:** satır başına ayrı döngü; tuş arası bekleme, rastgele sapma, basılı tutma aralığı, tekrar sayısı. Rastgele sapma sıradan bir ayardır; oyun korumasını atlatma amacı ve iddiası yoktur, eklenmez.
 - **Güncelleme:** açılışta ve 6 saatte bir GitHub'daki son sürüme bakar. GitHub API'si 403/429 verirse (mobil hatlarda ortak adres sınırı) sürümü `/releases/latest` yönlendirmesinden öğrenir. Android kurulum için bir kez onay ister.
 
@@ -86,6 +87,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 ## 9. Bilinen sorunlar ve doğrulanmayanlar
 
+- 1.5.0: bildirim kumandası yalnız emülatörde (Android 14) taklit TV ile denendi: on tuşun hepsi, iki TV arasında geçiş, kopunca yeniden bağlanma, kilit ekranından tuş; gerçek telefonda ve Bluetooth cihazda denenmedi.
 - 1.5.0: cihazlar arası geçiş gerçek cihazda denenmedi, yalnız benzetimle. Takılı kayıt açıklaması AOSP kaynağına ve hata ekranına dayanır, telefondan günlük alınmadı.
 - 1.4.0 TV ve tablette denenmedi. TV'nin bağlantıyı neden kestiği kaynak koda ve ekran görüntülerine dayanan çıkarımdır, TV'den günlük alınmadı.
 - TV'de Türkçe ve büyük harf yazımı metin iletisiyle gider; gerçek TV'deki davranışı (ekleme mi, değiştirme mi) bilinmiyor.
@@ -95,7 +97,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 ## 10. Açık işler
 
-1. 1.5.0'ın geçiş, TV ve tablet denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
+1. 1.5.0'ın bildirim kumandası, geçiş, TV ve tablet denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
 2. İmza anahtarı dosyasının ortak yedek yerine alınması (sahibi bütün anahtarların tek ortak yerde durmasını istiyor).
 3. PR #1, `iletisim` ve `gh-pages` kalıntılarına ne olacağı (sahibine sorulacak).
 
@@ -103,6 +105,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 En yeni üstte. Her iş buraya tarihli olarak eklenir.
 
+- **2027-01-02 · 1.5.0 (bildirim)** Sahibi uygulama bildiriminde bağlı cihaz için her zaman hazır ses, sessiz, oynat/duraklat, önceki ve sonraki tuşları istedi. Özel görünümlü bildirim yazıldı, makro düğmesi yalnız gerektiğinde gösterilir oldu. 1.5.0 henüz yayınlanmadığı için aynı sürüme eklendi.
 - **2027-01-02 · 1.5.0** Sahibi 1.4.1'in Surface'te bağlandığını bildirdi; aynı tür hataların TV ve tablette olmamasını ve üstten cihaz değiştirerek TV ile bilgisayar arasında gidip gelmeyi istedi. Geçiş yukarıdaki gibi kuruldu. Bulunan hatalar: NSD çözümlemesi takılınca TV listesinin boş kalması, adres aramasının pencerenin aramasını kesmesi, iptal edilen eşleşmenin sürmesi, ölü TV oturumunun kullanılması, süren Bluetooth denemesinin yenisini kesmesi, bırakılırken basılan tuşun eski cihaza gitmesi, makro ve yazının yeni cihaza taşması, TV seçiliyken Bluetooth ekleme penceresinin kapanması. Deneme: `HidKeyboard`, `DeviceLink` ve `AndroidTv` masaüstünde, Android'in HID kurallarını taklit eden sahte sınıflar ve sahte TV ile 16 adımlık senaryoda hatasız çalıştı (TV ses, bilgisayarda tık, TV'de kanal; bilgisayar-tablet; hızlı dokunma; ulaşılamayan cihaz; arkada kopma). Gerçek cihazda denenmedi.
 - **2027-01-02 · 1.4.1** Sahibi Surface'te denedi: eşleşti ama Windows "Diğer cihazlar / Bağlı değil" gösterdi, telefonda "Klavye hizmeti açılamadı" çıktı. Neden: takılı HID kaydı (bölüm 4). Kayıt bırakıp yeniden deneme, tek seferde tek kayıt, hizmet hazır olmadan eşleştirmeyi kapatma, 100 satırlık tanı günlüğü. Yalnız derlendi, gerçek cihazda denenmedi.
 - **2027-01-01 · 1.4.0** Sahibi "4K SMART TV" bağlanıp kopuyor diye bildirdi; her modern cihazda çalışan kumanda istedi ve sormadan yayınlamayı onayladı. Bluetooth bağlantısı durum makinesi olarak yeniden yazıldı, Android TV için Wi-Fi yolu eklendi (Bluetooth'ta yeni Android'lerin reddi aşılamadığı için), ekleme penceresi ve hata kartı türe göre ayrıldı. Ayrıca düzeltilenler: 15 sn'lik eski zamanlayıcının yeni denemeyi kesmesi, açılışta çifte kayıt, arama sürerken bağlanma, pencere açıkken uygulama kapanırsa sonraki açılışta çökme. Deneme: TV protokolü JVM'de, Python ile yazılmış sahte TV'ye karşı (TLS 1.2 ve 1.3; eşleşme, yanlış kod, tuş, metin, reddedilme) geçti; gerisi yalnız derlendi. Gerçek cihazda denenmedi. Commit `4964039` ve `ed41bab`; yayın sahibinin isteğiyle GitHub sürüm sayfasından `ed41bab` üzerinde açıldı.

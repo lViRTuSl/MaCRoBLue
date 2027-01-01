@@ -20,6 +20,7 @@ Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth kla
 - **Hızlı yazma:** kumanda ve touchpad ekranından sekme değiştirmeden yazma.
 - **Kısayol grupları:** düzenleme, tarayıcı, sunum, pencere; bilgisayarı kilitle / uyku / kapat; sayı tuşları.
 - **Makro:** tuş dizilerini zamanlamayla tekrar tekrar çalıştırma.
+- **Bildirim kumandası:** uygulamayı açmadan, bildirimden ve kilit ekranından ses, sessiz, önceki, oynat/duraklat, sonraki; genişletince cihaz seçimi, TV'de geri, ana ekran ve kanal.
 - Uygulama açıkken telefonun ses tuşları bağlı cihazın sesini değiştirir (Ayarlar'dan kapatılabilir).
 - Otomatik bağlanma: açılışta ve bağlantı koptuğunda yalnız seçtiğiniz cihaza bağlanır; başka cihaza kendiliğinden geçmez.
 
