@@ -17,6 +17,7 @@ Projenin yönü iki kez değişti:
 - `main` = 1.5.0. Bağlantı katmanı 1 Ocak 2027'de baştan yazıldı.
 - **Doğrulanan:** 1.4.1 ile Surface (Windows 11) bağlandı (sahibi denedi).
 - **Sonucu beklenen iş:** 1.5.0'ın bildirim kumandası ve cihazlar arası geçişi, Android TV ve tablet gerçek cihazda henüz denenmedi. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
+- `deneme/bildirim`: bildirim kumandasını emülatörde deneyen geçici dal (`deneme/run.sh` + iş akışı; ekran görüntüleri `deneme/out`). Uygulama kodu `main` ile aynıdır; çalışma ortamından silinemedi, güvenle silinebilir.
 - Dallar: `iletisim` ve açık PR #1, kaldırılan dış program bağlantısının iletişim yeriydi; `gh-pages` eski ESP32 yükleme sayfasıdır. İkisi de bugünkü uygulamayla ilgisizdir, sahibine sorulmadan silinmez.
 
 ## 3. Depo haritası
