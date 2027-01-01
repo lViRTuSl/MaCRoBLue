@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.virtus.macroblue.Hub
 import com.virtus.macroblue.MainActivity
+import com.virtus.macroblue.hid.DeviceKind
+import com.virtus.macroblue.hid.FailReason
 import com.virtus.macroblue.hid.HidState
 import com.virtus.macroblue.hid.HidStatus
 import com.virtus.macroblue.update.UpdateState
@@ -101,7 +103,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var showSettings by remember { mutableStateOf(false) }
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by remember { mutableStateOf<AddMode?>(null) }
     var askedBt by rememberSaveable { mutableStateOf(false) }
     var autoAdd by rememberSaveable { mutableStateOf(false) }
     val s = saved.settings
@@ -130,7 +132,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
             runCatching { ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
         }
         if (status.state == HidState.READY && !autoAdd && s.devices.isEmpty() && s.lastHost == null) {
-            autoAdd = true; showAdd = true
+            autoAdd = true; showAdd = AddMode.PICK
         }
     }
 
@@ -141,7 +143,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
             topBar = {
                 Column(Modifier.statusBarsPadding()) {
                     Header(status, onSettings = { showSettings = true })
-                    if (!wide) DeviceStrip(hub, s.devices, status) { showAdd = true }
+                    if (!wide) DeviceStrip(hub, s.devices, status) { showAdd = AddMode.PICK }
                 }
             },
             bottomBar = {
@@ -173,10 +175,10 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
                             NavigationRailItem(selected = pager.targetPage == i, onClick = { scope.launch { pager.animateScrollToPage(i) } }, icon = { Icon(icon, null) }, label = { Text(label) })
                         }
                     }
-                    DeviceStrip(hub, s.devices, status, vertical = true) { showAdd = true }
+                    DeviceStrip(hub, s.devices, status, vertical = true) { showAdd = AddMode.PICK }
                 }
                 Column(Modifier.weight(1f).fillMaxSize()) {
-                    StatusBanner(hub, activity, status) { showAdd = true }
+                    StatusBanner(hub, activity, status) { showAdd = it }
                     UpdateBanner(hub, update)
                     // Sekmeler arasında kaydırarak geçiş; touchpad sayfasında kaydırma touchpad'e ait olduğu için kapalı.
                     HorizontalPager(
@@ -202,7 +204,7 @@ fun MainScreen(hub: Hub, activity: MainActivity) {
     }
 
     if (showSettings) SettingsSheet(hub, activity, onDismiss = { showSettings = false }, toast = { toast(it) })
-    if (showAdd) AddDeviceSheet(hub) { showAdd = false }
+    showAdd?.let { m -> AddDeviceSheet(hub, m) { showAdd = null } }
 }
 
 private fun statusLine(st: HidStatus): String = when (st.state) {
@@ -218,26 +220,41 @@ private fun statusLine(st: HidStatus): String = when (st.state) {
 
 /** Bağlı değilken ne yapılacağını gösteren kısa kart. */
 @Composable
-private fun StatusBanner(hub: Hub, activity: MainActivity, status: HidStatus, onAdd: () -> Unit) {
+private fun StatusBanner(hub: Hub, activity: MainActivity, status: HidStatus, onAdd: (AddMode) -> Unit) {
     val ctx = LocalContext.current
     // Yalnız kullanıcının bir şey yapması gerektiğinde; bağlantı durumu üst satırda yazar.
-    val failedAddr by hub.keyboard.lastFailed.collectAsStateWithLifecycle()
-    val failedNow = status.state == HidState.READY && status.message != null && failedAddr != null
+    val failure by hub.keyboard.failure.collectAsStateWithLifecycle()
+    val failedNow = failure != null && status.state == HidState.READY
     val show = failedNow || status.state in setOf(HidState.BT_DISABLED, HidState.NO_PERMISSION, HidState.ERROR, HidState.OFF)
     AnimatedVisibility(show) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            if (failedNow) Column(Modifier.padding(14.dp)) {
+            val f = failure
+            if (failedNow && f != null) Column(Modifier.padding(14.dp)) {
                 Text(status.message.orEmpty(), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(10.dp))
+                val wifiTv = f.address.startsWith(com.virtus.macroblue.tv.TV_PREFIX)
+                val again = @Composable { Button(onClick = { hub.keyboard.connect(f.address) }) { Text("Tekrar dene") } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { failedAddr?.let { hub.keyboard.connect(it) } }) { Text("Tekrar dene") }
-                    OutlinedButton(onClick = {
-                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                    }) { Text("Bluetooth ayarları") }
-                    TextButton(onClick = { hub.keyboard.lastFailed.value = null }) { Text("Kapat") }
+                    when {
+                        // Bluetooth ile tutunamayan televizyon: sağlam yol Wi-Fi.
+                        f.kind == DeviceKind.TV && !wifiTv -> {
+                            Button(onClick = { onAdd(AddMode.TV) }) { Text("Wi\u2011Fi ile bağlan") }
+                            OutlinedButton(onClick = { hub.keyboard.connect(f.address) }) { Text("Tekrar dene") }
+                        }
+                        f.reason == FailReason.NO_ANSWER -> again()
+                        wifiTv -> Button(onClick = { onAdd(AddMode.TV) }) { Text("Yeniden eşleştir") }
+                        else -> {
+                            Button(onClick = {
+                                if (!hub.discovery.unpair(f.address)) runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                                onAdd(when (f.kind) { DeviceKind.COMPUTER -> AddMode.PC; DeviceKind.PHONE -> AddMode.TABLET; else -> AddMode.OTHER })
+                            }) { Text("Yeniden eşleştir") }
+                            OutlinedButton(onClick = { hub.keyboard.connect(f.address) }) { Text("Tekrar dene") }
+                        }
+                    }
+                    TextButton(onClick = { hub.keyboard.clearFailure() }) { Text("Kapat") }
                 }
             } else Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -256,7 +273,7 @@ private fun StatusBanner(hub: Hub, activity: MainActivity, status: HidStatus, on
                         runCatching { ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
                     }) { Text("Aç") }
                     HidState.ERROR, HidState.OFF -> Button(onClick = { hub.keyboard.stop(); activity.requestPermissions() }) { Text("Yeniden dene") }
-                    HidState.READY -> OutlinedButton(onClick = onAdd) { Text("Cihaz ekle") }
+                    HidState.READY -> OutlinedButton(onClick = { onAdd(AddMode.PICK) }) { Text("Cihaz ekle") }
                     else -> {}
                 }
             }

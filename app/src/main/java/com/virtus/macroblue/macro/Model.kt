@@ -43,6 +43,8 @@ data class SavedDevice(
     val lastUsed: Long = 0,
     /** Bu cihazda en son açık olan sekme (0 kumanda, 1 touchpad, 2 klavye, 3 makro). */
     val tab: Int = -1,
+    /** Yalnız Wi-Fi'daki Android TV: ağdaki son adresi (değişirse kendiliğinden bulunur). */
+    val host: String? = null,
 )
 
 @Serializable

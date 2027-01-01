@@ -1,16 +1,19 @@
 # MaCRoBLue
 
-Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth klavye + mouse + touchpad + uzaktan kumanda** olarak bağlayan uygulama. Karşı cihaza hiçbir yazılım kurulmaz; telefon standart bir Bluetooth klavye/mouse olarak görünür.
+Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth klavye + mouse + touchpad + uzaktan kumanda** olarak bağlayan uygulama. Android TV / Google TV'yi Wi‑Fi üzerinden, TV'de hazır gelen kumanda hizmetiyle yönetir. Karşı cihaza hiçbir yazılım kurulmaz; telefon standart bir Bluetooth klavye/mouse olarak görünür.
 
 ## Kurulum
 1. [Releases](../../releases) sayfasından son `MaCRoBLue-x.y.z.apk` dosyasını indirip kurun.
 2. Uygulamayı açın, Bluetooth ve bildirim izinlerini verin. Bluetooth kapalıysa uygulama açmayı ister.
-3. **Cihaz ekle**: yakındaki görünür cihazlar listelenir; birine dokunun, eşleşme isteğini iki tarafta onaylayın, bağlantı kendiliğinden kurulur.
+3. **Cihaz ekle**:
+   - **Android TV / Google TV (Wi‑Fi):** TV ve telefon aynı ağda olsun, TV'yi listeden seçin, ekranında çıkan 6 haneli kodu yazın.
+   - **Bilgisayar, tablet, diğer (Bluetooth):** uygulama telefonu "MaCRoBLue Klavye-Mouse" adıyla görünür yapar. Karşı cihazın Bluetooth ayarlarından bu adı seçip iki ekranda onaylayın; bağlantı kendiliğinden kurulur.
 
 ## Kullanım
 - **Cihaz şeridi (üstte, tablette yanda):** bağlanılan her cihaz profil olarak kaydedilir. Dokununca o cihaza geçer; basılı tutunca ad değiştir / bağlantıyı kes / kaldır. Her cihaz en son kullandığınız ekranla açılır.
 - **Kumanda:** yön tuşları, Tamam, geri, ana sayfa, menü, güç, ses, sessiz, kanal, oynat/duraklat, ileri/geri sar, önceki/sonraki, parlaklık, arama.
 - **Touchpad:** tek parmak imleç, dokun = tık, iki parmakla dokun = sağ tık, üç parmak = orta tık, iki parmak kaydırma, basılı tutup kaydır = sürükle; sağda kaydırma şeridi, altta sol/orta/sağ tuşlar.
+- **TV'de touchpad:** kaydırma yön tuşu, dokunma Tamam, iki parmak geri, üç parmak ana ekran.
 - **Klavye:** yazdığınız anında gönderilir; Ctrl/Shift/Alt/Win, özel tuşlar, F tuşları, hazır kısayollar ve telefon panosundaki metni yazma.
 - **Kumanda kaydırma alanı:** TV kumanda uygulamalarındaki gibi; kaydırınca yön tuşu, dokununca Tamam.
 - **Hava faresi:** telefonu çevirerek imleci yürütme (jiroskop).
@@ -21,7 +24,7 @@ Android telefonu bilgisayara, TV'ye ve diğer akıllı cihazlara **Bluetooth kla
 - Otomatik bağlanma: açılışta ve bağlantı koptuğunda yalnız seçtiğiniz cihaza bağlanır; başka cihaza kendiliğinden geçmez.
 
 ## Uyumluluk
-Telefon standart klavye + fare + medya + sistem tuşu olarak görünür: Windows, macOS, Linux, Android ve Google TV, Samsung/LG akıllı TV'ler, iPad/iPhone. Bağlıyken ekran açık kalır (Ayarlar'dan kapatılabilir).
+Telefon standart klavye + fare + medya + sistem tuşu olarak görünür: Windows, macOS, Linux, Android, Samsung/LG akıllı TV'ler, iPad/iPhone. Android TV ve Google TV için Wi‑Fi yolu önerilir. Bağlıyken ekran açık kalır (Ayarlar'dan kapatılabilir).
 
 ## Not
 1.3.2 ile tuş tanımı değişti (uyumluluk için). Önceden eşleşmiş bir cihazda medya tuşları çalışmazsa telefonu o cihazın Bluetooth listesinden kaldırıp yeniden eşleştirin.

@@ -33,11 +33,11 @@ class MacroService : Service() {
     private val btReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
-                BluetoothAdapter.STATE_ON -> hub.keyboard.start()
+                BluetoothAdapter.STATE_ON -> hub.keyboard.bt.start()
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
-                    hub.engine.stopAll()
-                    hub.keyboard.stop()
-                    hub.keyboard.start() // "Bluetooth kapalı" durumunu göstermek için
+                    if (!hub.keyboard.isTv) hub.engine.stopAll()
+                    hub.keyboard.bt.stop()
+                    hub.keyboard.bt.start() // "Bluetooth kapalı" durumunu göstermek için
                 }
             }
         }

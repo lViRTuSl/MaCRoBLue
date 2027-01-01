@@ -52,7 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.virtus.macroblue.Hub
-import com.virtus.macroblue.hid.HidKeyboard
+import com.virtus.macroblue.hid.DeviceLink
 
 /** Medya / kumanda (Consumer Control) kullanım kodları. */
 object Media {
@@ -183,7 +183,7 @@ private fun Section(title: String) = SectionTitle(title)
 
 /** Dikey çift tuş (üst/alt), ortada etiket: ses ve kanal için. */
 @Composable
-private fun Rocker(kb: HidKeyboard, modifier: Modifier, title: String, up: Int, upIcon: ImageVector, down: Int, downIcon: ImageVector) {
+private fun Rocker(kb: DeviceLink, modifier: Modifier, title: String, up: Int, upIcon: ImageVector, down: Int, downIcon: ImageVector) {
     val c = MaterialTheme.colorScheme
     Column(
         modifier.fillMaxHeight().glass(RoundedCornerShape(28.dp)),
@@ -198,12 +198,12 @@ private fun Rocker(kb: HidKeyboard, modifier: Modifier, title: String, up: Int, 
 }
 
 @Composable
-private fun RowScope.M(kb: HidKeyboard, label: String?, icon: ImageVector?, usage: Int, extra: Modifier = Modifier.height(64.dp),
+private fun RowScope.M(kb: DeviceLink, label: String?, icon: ImageVector?, usage: Int, extra: Modifier = Modifier.height(64.dp),
                        shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp)) =
     HoldKey(Modifier.weight(1f).then(extra), label, icon, shape, onDown = { kb.consumer(usage, true) }, onUp = { kb.consumer(usage, false) })
 
 @Composable
-private fun K(kb: HidKeyboard, modifier: Modifier, label: String?, icon: ImageVector?, usage: Int,
+private fun K(kb: DeviceLink, modifier: Modifier, label: String?, icon: ImageVector?, usage: Int,
               shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp)) =
     HoldKey(modifier, label, icon, shape, container = if (shape == CircleShape) Color.Transparent else Brand.Glass, bordered = shape != CircleShape,
         iconSize = if (shape == CircleShape) 40 else 24,

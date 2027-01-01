@@ -62,7 +62,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.virtus.macroblue.Hub
 import com.virtus.macroblue.PAIR_NAME
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.virtus.macroblue.tv.TV_PREFIX
+import com.virtus.macroblue.tv.TvFound
+import com.virtus.macroblue.tv.TvPair
 import com.virtus.macroblue.hid.DeviceKind
 import com.virtus.macroblue.hid.HidState
 import com.virtus.macroblue.hid.HidStatus
@@ -111,7 +117,7 @@ fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertica
                     Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium, color = if (connected) Color.White else c.onSurface)
                     Text(
-                        when { connected -> "Bağlı"; connecting -> "Bağlanıyor…"; else -> "Dokun: bağlan" },
+                        (if (d.address.startsWith(TV_PREFIX)) "Wi\u2011Fi · " else "") + when { connected -> "Bağlı"; connecting -> "Bağlanıyor…"; else -> "Dokun: bağlan" },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (connected) Color.White.copy(alpha = 0.85f) else c.onSurfaceVariant,
                     )
@@ -172,105 +178,171 @@ fun DeviceStrip(hub: Hub, devices: List<SavedDevice>, status: HidStatus, vertica
     }
 }
 
-/** Cihaz ekleme: eşleşmiş cihazlar ve yakında bulunan cihazlar; dokununca eşleşir ve bağlanır. */
+/** Ekleme penceresinin adımı: önce tür seçilir, sonra o türe göre en az adımlı yol gösterilir. */
+enum class AddMode { PICK, TV, PC, TABLET, OTHER }
+
+/** Cihaz ekleme: cihaz türüne göre Wi-Fi (Android TV) ya da Bluetooth (bilgisayar, tablet, diğer) ile eşleştirir. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddDeviceSheet(hub: Hub, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    val nearby by hub.discovery.devices.collectAsStateWithLifecycle()
-    val scanning by hub.discovery.scanning.collectAsStateWithLifecycle()
-    val pairing by hub.discovery.pairing.collectAsStateWithLifecycle()
+fun AddDeviceSheet(hub: Hub, start: AddMode, onDismiss: () -> Unit) {
+    var mode by remember { mutableStateOf(start) }
     val status by hub.keyboard.status.collectAsStateWithLifecycle()
-    val bonded = remember { hub.keyboard.bondedHosts() }
-
-    val pairAs by remember { derivedStateOf { hub.store.state.value.settings.pairAsMacroblue } }
-    // Her şey uygulamanın içinden: klavye hizmetini hazırla ve telefonu 2 dakika görünür yap
-    // (sistem bir kez "izin ver" sorar), sonra yakındaki cihazları tara.
-    LaunchedEffect(Unit) {
-        hub.keyboard.start()
-        runCatching {
-            ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
-        }
-    }
-    DisposableEffect(pairAs) {
-        hub.keyboard.allowNewHost()
-        hub.pairingName(true)
-        hub.discovery.start()
-        onDispose { hub.discovery.stop(); hub.pairingName(false) }
-    }
-    // Yeni bir cihaza bağlanılınca pencereyi kapat.
-    val startAddr = remember { status.hostAddress.takeIf { status.state == HidState.CONNECTED } }
+    // Yeni bir cihaza bağlanılınca pencereyi kapat (açılırken bağlı olan sayılmaz).
+    var before by remember { mutableStateOf(status.hostAddress.takeIf { status.state == HidState.CONNECTED }) }
     LaunchedEffect(status.state, status.hostAddress) {
-        if (status.state == HidState.CONNECTED && status.hostAddress != startAddr) onDismiss()
+        if (status.state != HidState.CONNECTED) before = null
+        else if (status.hostAddress != before) onDismiss()
     }
-
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().imePadding(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Cihaz ekle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Telefonun Bluetooth ayarlarına girmen gerekmez. Bilgisayarın Bluetooth'u açık olsun; listeden bilgisayara dokun, " +
-                    "çıkan eşleşme isteğini telefonda ve bilgisayarda bir kez onayla. Bağlantı kendiliğinden kurulur.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (status.state == HidState.CONNECTING || (status.message != null && status.state == HidState.READY)) {
-                Text(
-                    if (status.state == HidState.CONNECTING) "Bağlanıyor: ${status.hostName ?: ""}…" else status.message.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (status.state == HidState.CONNECTING) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
-            }
-            val pairErr by hub.discovery.error.collectAsStateWithLifecycle()
-            pairErr?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            if (pairing != null) Text("Eşleşiyor… Telefonda ve bilgisayarda çıkan eşleşme isteğini onaylayın.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Yakındaki cihazlar", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else TextButton(onClick = { hub.discovery.start() }) { Text("Yeniden tara") }
+                Text(when (mode) { AddMode.PICK -> "Neyi yöneteceksin?"; AddMode.TV -> "Android TV / Google TV"; AddMode.PC -> "Bilgisayar"; AddMode.TABLET -> "Tablet / telefon"; AddMode.OTHER -> "Diğer cihaz" },
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (mode != AddMode.PICK) TextButton(onClick = { mode = AddMode.PICK }) { Text("Geri") }
             }
-            val fresh = nearby.filterNot { n -> bonded.any { it.address == n.address } }
-            if (fresh.isEmpty()) Text(if (scanning) "Aranıyor…" else "Görünür cihaz bulunamadı.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            fresh.forEach { n ->
-                DeviceRow(kindIcon(n.kind.name), n.name, if (pairing == n.address) "Eşleşiyor…" else n.kind.title) {
-                    hub.discovery.pairAndConnect(n.address)
+            when (mode) {
+                AddMode.PICK -> {
+                    DeviceRow(Icons.Default.Tv, "Android TV / Google TV", "Wi\u2011Fi ile; TV'de çıkan kodu bir kez yazarsın") { mode = AddMode.TV }
+                    DeviceRow(Icons.Default.Computer, "Bilgisayar", "Windows, Mac, Linux · Bluetooth") { mode = AddMode.PC }
+                    DeviceRow(Icons.Default.PhoneAndroid, "Tablet / telefon", "Android, iPad · Bluetooth") { mode = AddMode.TABLET }
+                    DeviceRow(Icons.Default.DevicesOther, "Diğer", "Başka TV'ler, kutular, konsollar · Bluetooth") { mode = AddMode.OTHER }
                 }
+                AddMode.TV -> TvAdd(hub)
+                else -> androidx.compose.runtime.key(mode) { BluetoothAdd(hub, mode) }
             }
-            HorizontalDivider()
-            Text("Eşleşmiş cihazlar", style = MaterialTheme.typography.labelLarge)
-            if (bonded.isEmpty()) Text("Yok.", style = MaterialTheme.typography.bodySmall)
-            bonded.forEach { b ->
-                DeviceRow(kindIcon(b.kind.name), b.name, b.kind.title) { hub.keyboard.connect(b.address) }
-            }
-            HorizontalDivider()
-            val saved by hub.store.state.collectAsStateWithLifecycle()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Bilgisayarda \"$PAIR_NAME\" adıyla görün", style = MaterialTheme.typography.bodyMedium)
-                    Text("Bu pencere açıkken telefonun Bluetooth adı geçici olarak değişir, kapanınca eski ad geri gelir.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                androidx.compose.material3.Switch(checked = saved.settings.pairAsMacroblue,
-                    onCheckedChange = { v -> hub.store.updateSettings { it.copy(pairAsMacroblue = v) } })
-            }
-            Text(
-                "Cihaz telefonu kendisi arıyorsa (bazı TV'ler böyle eşleşir) telefonu görünür yapın ve cihazın Bluetooth menüsünden \"MaCRoBLue\"yu seçin.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(onClick = {
-                runCatching {
-                    ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
-                }
-            }) { Icon(Icons.Default.Visibility, null); Spacer(Modifier.width(8.dp)); Text("Telefonu 2 dakika görünür yap") }
-            OutlinedButton(onClick = {
-                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
-            }) { Icon(Icons.Default.Settings, null); Spacer(Modifier.width(8.dp)); Text("Telefonun Bluetooth ayarları (eşleşmeyi kaldır)") }
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+/** Ağdaki Android TV'leri listeler; dokununca TV'de kod çıkar, kod yazılınca bağlanır. */
+@Composable
+private fun TvAdd(hub: Hub) {
+    val tv = hub.keyboard.tv
+    val found by tv.found.collectAsStateWithLifecycle()
+    val pair by tv.pairing.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { tv.search(); onDispose { tv.stopSearch(); tv.cancelPairing() } }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    when (val p = pair) {
+        is TvPair.NeedCode -> {
+            var code by remember { mutableStateOf("") }
+            Text("${p.tv.name} ekranında çıkan 6 haneli kodu yaz.", style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(
+                value = code,
+                onValueChange = { n ->
+                    code = n.uppercase(java.util.Locale.ROOT).filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
+                    if (code.length == 6) tv.sendCode(code)
+                },
+                label = { Text("TV'deki kod") }, singleLine = true, isError = p.error != null,
+                textStyle = MaterialTheme.typography.headlineMedium,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            p.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+        is TvPair.Working -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp))
+            Text("${p.tv.name} ile konuşuluyor…")
+        }
+        else -> {
+            Text("TV açık ve telefonla aynı Wi\u2011Fi'de olsun. Listeden TV'ne dokun.", style = MaterialTheme.typography.bodySmall, color = muted)
+            (p as? TvPair.Failed)?.let { Text(it.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            if (found.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp))
+                Text("TV aranıyor…", style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            found.forEach { t -> DeviceRow(Icons.Default.Tv, t.name, "Bağlanmak için dokun") { tv.startPairing(t) } }
+            var ip by remember { mutableStateOf("") }
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = ip, onValueChange = { ip = it.trim().take(40) }, singleLine = true, modifier = Modifier.weight(1f),
+                    label = { Text("Listede yoksa TV'nin IP adresi") },
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                TextButton(enabled = ip.count { it == '.' } == 3, onClick = { tv.startPairing(TvFound("Android TV", ip)) }) { Text("Bağlan") }
+            }
+        }
+    }
+}
+
+/** Bluetooth ile ekleme: telefon klavye-mouse olarak görünür, eşleşmeyi karşı cihaz başlatır; bağlantıyı da o kurar. */
+@Composable
+private fun BluetoothAdd(hub: Hub, mode: AddMode) {
+    val ctx = LocalContext.current
+    val bt = hub.keyboard.bt
+    val nearby by hub.discovery.devices.collectAsStateWithLifecycle()
+    val scanning by hub.discovery.scanning.collectAsStateWithLifecycle()
+    val pairing by hub.discovery.pairing.collectAsStateWithLifecycle()
+    val pairErr by hub.discovery.error.collectAsStateWithLifecycle()
+    val status by bt.status.collectAsStateWithLifecycle()
+    var bonded by remember { mutableStateOf(bt.bondedHosts()) }
+    var list by remember { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val visible = {
+        runCatching { ctx.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 180)) }
+        Unit
+    }
+    DisposableEffect(Unit) {
+        hub.keyboard.prepareBluetoothPairing()
+        bt.start()
+        hub.discovery.error.value = null
+        hub.pairingName(true)
+        visible()
+        onDispose { hub.discovery.stop(); hub.pairingName(false); bt.endPairing() }
+    }
+    val steps = when (mode) {
+        AddMode.PC -> listOf("Telefonda çıkan \"görünür olsun\" isteğine izin ver.",
+            "Bilgisayarda: Ayarlar > Bluetooth ve cihazlar > Cihaz ekle > Bluetooth.",
+            "Listeden \"$PAIR_NAME\"u seç, iki ekranda da onayla.")
+        AddMode.TABLET -> listOf("Telefonda çıkan \"görünür olsun\" isteğine izin ver.",
+            "Tablette: Ayarlar > Bluetooth > Yeni cihaz eşle.",
+            "Listeden \"$PAIR_NAME\"u seç, iki ekranda da onayla.")
+        else -> listOf("Telefonda çıkan \"görünür olsun\" isteğine izin ver.",
+            "Cihazın Bluetooth menüsünde yeni klavye ya da aksesuar ekle.",
+            "Listeden \"$PAIR_NAME\"u seç. Cihaz telefonu göstermiyorsa aşağıdan onu sen seç.")
+    }
+    steps.forEachIndexed { i, t -> Text("${i + 1}. $t", style = MaterialTheme.typography.bodyMedium) }
+    Text("Bu cihazda telefon eskiden kalma bir eşleşmeyle duruyorsa önce oradan kaldır.", style = MaterialTheme.typography.bodySmall, color = muted)
+    when {
+        pairing != null -> Busy("Eşleşiyor… iki ekranda da onayla.")
+        status.state == HidState.CONNECTING -> Busy("${status.hostName ?: "Cihaz"}: ${status.message ?: "bağlanıyor…"}")
+        status.state == HidState.READY && status.message == null -> Busy("Hazır, cihaz bekleniyor…")
+        status.message != null -> Text(status.message.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    pairErr?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = visible) { Text("Yeniden görünür yap") }
+        if (!list) OutlinedButton(onClick = { list = true; hub.discovery.start() }) { Text("Telefondan seç") }
+    }
+    if (list) {
+        HorizontalDivider()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Yakındaki cihazlar", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else TextButton(onClick = { hub.discovery.start() }) { Text("Yeniden tara") }
+        }
+        nearby.filterNot { n -> bonded.any { it.address == n.address } }.forEach { n ->
+            DeviceRow(kindIcon(n.kind.name), n.name, if (pairing == n.address) "Eşleşiyor…" else n.kind.title) { hub.discovery.pairAndConnect(n.address) }
+        }
+        if (bonded.isNotEmpty()) Text("Eşleşmiş cihazlar", style = MaterialTheme.typography.labelLarge)
+        bonded.forEach { b ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { DeviceRow(kindIcon(b.kind.name), b.name, "Bağlanmak için dokun") { hub.keyboard.connect(b.address) } }
+                TextButton(onClick = {
+                    if (hub.discovery.unpair(b.address)) bonded = bonded.filterNot { it.address == b.address }
+                    else runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                }) { Text("Eşleşmeyi sil") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Busy(text: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable

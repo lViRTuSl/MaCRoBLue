@@ -1,6 +1,6 @@
 package com.virtus.macroblue.macro
 
-import com.virtus.macroblue.hid.HidKeyboard
+import com.virtus.macroblue.hid.DeviceLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -24,7 +24,7 @@ data class RowRun(val cycles: Long = 0, val presses: Long = 0)
  * Satır ayarları her tur başında yeniden okunur; böylece çalışırken yapılan değişiklikler bir sonraki turda geçerli olur.
  */
 class MacroEngine(
-    private val keyboard: HidKeyboard,
+    private val keyboard: DeviceLink,
     private val rowProvider: (String) -> MacroRow?,
 ) {
     private val dispatcher = Executors.newScheduledThreadPool(4) { r ->

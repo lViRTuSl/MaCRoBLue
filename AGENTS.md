@@ -7,6 +7,7 @@ Bu depoda çalışan her yapay zekâ (Claude ya da başkası) ve geliştirici i�
 - **Yayın yalnız sahibi "yayınla" deyince** (`vX.Y.Z` etiketi). Önce `CHANGELOG_LATEST.md` yazılır. `main`'e gönderim yalnız derler; yalnız belge değiştiyse `[skip ci]` ekle.
 - Kapsam yalnız Android uygulamasıdır. ESP32, komut sunucusu ya da başka programla bağlantı ekleme.
 - Uygulama yalnız kullanıcının seçtiği cihaz profiline bağlanır; rastgele cihaz deneyen davranış ekleme.
+- Yeni eşleşmede telefondan hemen bağlanma: önce karşı cihazın bağlanması beklenir (`awaitHost`). Nedeni `DEVIR_TESLIM.md` bölüm 4'te.
 - HID rapor tanımını (`hid/HidKeyboard.kt`) zorunlu olmadıkça değiştirme; değişirse kullanıcıların yeniden eşleştirmesi gerekir, bunu sürüm notuna yaz.
 - Bütün ekranlar kaydırmasız tek sayfaya sığmalı; ek işlevler panellerle açılır.
 - Kalıcı imza anahtarı gizli değerlerdedir; debug anahtarlı APK yayınlama.

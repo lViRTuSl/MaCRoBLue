@@ -45,7 +45,7 @@ fun LiveTypeField(hub: Hub, modifier: Modifier = Modifier, autoFocus: Boolean = 
         label = { Text("Yazdığınız anında gönderilir") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { hub.typer.key(0x28); text = "" }),
+        keyboardActions = KeyboardActions(onSend = { hub.typer.key(0x28, fromText = true); text = "" }),
         modifier = modifier.fillMaxWidth().focusRequester(focus),
     )
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

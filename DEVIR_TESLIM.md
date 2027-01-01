@@ -1,12 +1,12 @@
 # MaCRoBLue: devir teslim belgesi
 
-Son güncelleme: 2026-12-30 · Yayındaki sürüm: **1.3.6** (26 Aralık 2026) · Depo: `lViRTuSl/MaCRoBLue` (herkese açık) · Paket: `com.virtus.macroblue`
+Son güncelleme: 2027-01-01 · Yayındaki sürüm: **1.4.0** (1 Ocak 2027) · Depo: `lViRTuSl/MaCRoBLue` (herkese açık) · Paket: `com.virtus.macroblue`
 
 Bu belge projeyi hiç bilmeyen birinin ya da bir yapay zekânın kaldığı yerden devam edebilmesi içindir. Yapay zekâ kuralları `AGENTS.md` dosyasındadır. Doğrulanmayan şeyler açıkça işaretlidir.
 
 ## 1. Amaç ve kapsam
 
-Android telefonu bilgisayara, televizyona, tablete ve Bluetooth ile kumanda edilebilen her cihaza **klavye + fare + touchpad + medya kumandası** olarak bağlayan uygulama. Karşı cihaza hiçbir şey kurulmaz; telefon standart bir Bluetooth HID aygıtı gibi görünür. Öncelik bilgisayarlardır.
+Android telefonu bilgisayara, televizyona, tablete ve Bluetooth ile kumanda edilebilen her cihaza **klavye + fare + touchpad + medya kumandası** olarak bağlayan uygulama. Android TV / Google TV'ye ise Wi-Fi üzerinden, TV'de hazır gelen kumanda hizmetiyle bağlanır. Karşı cihaza hiçbir şey kurulmaz; Bluetooth'ta telefon standart bir Bluetooth HID aygıtı gibi görünür. Öncelik bilgisayarlardır.
 
 Projenin yönü iki kez değişti:
 1. **19 Aralık 2026:** donanım alınamadığı için oyunda kullanılacak yazılımsal makro klavye olarak başladı. Fare desteği, TCP/Bluetooth komut sunucusu ve başka programların bağlanacağı bir protokol eklendi. Aynı gün ESP32 kartı için de program yazıldı.
@@ -14,9 +14,8 @@ Projenin yönü iki kez değişti:
 
 ## 2. Şu anki durum
 
-- `main` = yayındaki 1.3.6. Yayınlanmamış kod yok.
-- **Sonucu beklenen iş:** Surface dizüstü (Windows 11) ile bağlantı kurulamıyordu. 1.3.5 tanı ekranını, 1.3.6 Windows uyum düzeltmelerini getirdi. Sahibinin 1.3.6 denemesinin sonucu bu belgeye ulaşmadı. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
-- `CHANGELOG_LATEST.md` hâlâ 1.2.0 notunu taşıyor; iş akışı bunu sürüm notu olarak kullandığı için sonraki sürümlerde de eski not çıktı. Bir sonraki sürümden önce güncellenmeli.
+- `main` = 1.4.0. Bağlantı katmanı 1 Ocak 2027'de baştan yazıldı.
+- **Sonucu beklenen iş:** 1.4.0 gerçek TV, Windows 11 ve tablette henüz denenmedi. Olmazsa istenecek şey: Ayarlar → Bağlantı tanısı → **Tanıyı kopyala** metni.
 - Dallar: `iletisim` ve açık PR #1, kaldırılan dış program bağlantısının iletişim yeriydi; `gh-pages` eski ESP32 yükleme sayfasıdır. İkisi de bugünkü uygulamayla ilgisizdir, sahibine sorulmadan silinmez.
 
 ## 3. Depo haritası
@@ -24,7 +23,10 @@ Projenin yönü iki kez değişti:
 ```
 app/src/main/java/com/virtus/macroblue/
   App.kt, MainActivity.kt      uygulama kökü, izinler, ses tuşları
-  hid/HidKeyboard.kt           Bluetooth HID aygıtı, bağlantı durumu, bütün raporlar (projenin kalbi)
+  hid/DeviceLink.kt            ekranların gördüğü tek bağlantı; tuşları Bluetooth'a ya da Wi-Fi TV'ye yönlendirir
+  hid/HidKeyboard.kt           Bluetooth HID aygıtı, bağlantı durum makinesi, bütün raporlar
+  tv/TvProtocol.kt             Android TV kumanda protokolü (saf Kotlin, Android sınıfı yok; JVM'de denenebilir)
+  tv/AndroidTv.kt              TV'yi ağda bulma, kodla eşleşme, yeniden bağlanma, tuş çevirisi
   hid/Discovery.kt             yakındaki cihazları bulma, eşleştirme
   hid/KeyCatalog.kt, KeyNames.kt, Typer.kt   tuş kodları, klavye düzeni (TR Q), metin yazma
   macro/MacroEngine.kt, Model.kt  makro döngüleri ve bütün kalıcı veri modelleri
@@ -39,11 +41,14 @@ Kotlin + Jetpack Compose, minSdk 28 (Android 9), targetSdk 35, JDK 17, Gradle 8.
 
 ## 4. Mimari ve önemli noktalar
 
-- **HID aygıtı:** Android'in `BluetoothHidDevice` profili. Rapor numaraları: 1 klavye, 2 göreli fare, 4 medya/kumanda (Consumer), 5 sistem (kapat/uyku/uyandır). Mutlak fare raporu (3) televizyon ve iPad'de sorun çıkardığı için 1.3.2'de tanımdan çıkarıldı; koddaki kalıntıları etkisizdir.
+- **HID aygıtı:** Android'in `BluetoothHidDevice` profili. Rapor numaraları: 1 klavye, 2 göreli fare, 4 medya/kumanda (Consumer), 5 sistem (kapat/uyku/uyandır). Mutlak fare raporu (3) televizyon ve iPad'de sorun çıkardığı için 1.3.2'de tanımdan, 1.4.0'da koddan çıkarıldı.
 - **Tanım değişirse** önceden eşleşmiş cihazlarda tuşlar çalışmayabilir: telefonu o cihazın Bluetooth listesinden silip yeniden eşleştirmek gerekir. Rapor tanımına dokunan sürümde bunu kullanıcıya söyle.
 - **Basılı tuşlar sayaçla** tutulur, her değişimde tam rapor tek kilit altında gider; birden çok makro aynı anda basabilir. Kopmada ve durdurmada bütün tuşlar bırakılır.
-- **Bağlanma kuralı:** yalnız kullanıcının seçtiği profile bağlanır (`autoCandidates`). Seçilmemiş kayıtlı cihaz kendiliğinden bağlanırsa reddedilir. İstisna: cihaz ekleme penceresi açıkken (180 sn) ve yeni eşleşmiş, henüz profili olmayan bilgisayar.
-- **Zaman aşımı:** bağlanma 15 saniyede olmazsa nedeni ve çözümü gösteren kart çıkar (Tekrar dene, Bluetooth ayarları).
+- **Bağlanma kuralı:** yalnız kullanıcının seçtiği profile bağlanır. Seçilmemiş cihaz kendiliğinden bağlanırsa reddedilir. İstisna: ekleme penceresi açıkken (180 sn) yeni cihaz kabul edilir.
+- **Kim önce bağlanır (1.4.0'ın özü):** yeni eşleşmede telefon bağlanmaz, `awaitHost` karşı cihazı bekler (bilgisayar 10 sn, diğerleri 7 sn), gelmezse telefondan dener. Neden: AOSP 2024'te "Disallow unexpected incoming HID connections" düzeltmesini aldı (system/bt `6c3bb34`, Bug 308429049); karşıdaki Android kendisinin istemediği HID bağlantısını kabul etmez ya da kısa süre sonra atar. Windows da eşleşmeden sonra kendisi bağlanır, aynı anda telefondan bağlanmak çakışabilir.
+- **Durum makinesi:** bütün bağlantı durumu ana iş parçacığında; her gecikmeli iş `gen` sayacıyla geçerliliğini denetler. En çok 4 deneme (12 sn zaman aşımı). 6 saniyeden kısa süren bağlantı iki kez olursa `DROPPED` sayılır ve çözüm kartı çıkar. Yanıt vermeyen cihaz 30 sn'den 5 dakikaya uzayan aralıkla sessizce yeniden denenir.
+- **Tek HID bağlantısı:** Android aynı anda tek cihaza HID bağlantısı taşır; cihaz değiştirirken ve yeni cihaz eklerken önce eldeki bağlantı kapatılır.
+- **Android TV (Wi-Fi):** Android TV Remote protokolü v2. mDNS `_androidtvremote2._tcp`, eşleşme 6467, kumanda 6466, karşılıklı TLS, uzunluk önekli protobuf. Telefonun kimliği `filesDir/tv_identity` içindeki kendinden imzalı sertifikadır; silinirse TV'ler yeniden kod ister. Profil adresi `tv:<ağdaki ad>`, IP değişirse adla yeniden bulunur. TV'de imleç yoktur; touchpad yön tuşuna çevrilir. Alan numaraları açık kaynak androidtvremote2 projesinden, kod özeti Google'ın polo kaynağından alındı.
 - **Windows uyumu (1.3.6):** QoS değerleri WearMouse örneğinden; bilinmeyen rapor isteğine açık hata; çıkış raporları kabul edilir; eşleştirirken telefon geçici olarak "MaCRoBLue Klavye-Mouse" adını alır, pencere kapanınca asıl adı geri gelir (`pairAsMacroblue`, `savedBtName`). Kaynaklar açılıp tek tek doğrulanmadı.
 - **Profil:** her cihazın adı, türü ve son kullanılan sekmesi saklanır; televizyonda kumanda, bilgisayarda touchpad açılır.
 - **Makro:** satır başına ayrı döngü; tuş arası bekleme, rastgele sapma, basılı tutma aralığı, tekrar sayısı. Rastgele sapma sıradan bir ayardır; oyun korumasını atlatma amacı ve iddiası yoktur, eklenmez.
@@ -78,22 +83,23 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 ## 9. Bilinen sorunlar ve doğrulanmayanlar
 
-- Surface / Windows 11 bağlantısı (bölüm 2).
+- 1.4.0: gerçek TV, Surface (Windows 11) ve tablette denenmedi. TV'nin bağlantıyı neden kestiği kaynak koda ve ekran görüntülerine dayanan çıkarımdır, TV'den günlük alınmadı.
+- TV'de Türkçe ve büyük harf yazımı metin iletisiyle gider; gerçek TV'deki davranışı (ekleme mi, değiştirme mi) bilinmiyor.
+- Telefondaki eşleşmeyi silme gizli `removeBond` çağrısıyladır; sistem izin vermezse Bluetooth ayarları açılır.
 - 1.3.0-1.3.6 geliştirme sırasında gerçek telefonda denenmedi, yalnız hatasız derlendi; geri bildirim sahibinden geldikçe düzeltildi.
 - iPad, iPhone, Samsung/LG televizyon uyumu tasarıma dayanıyor, denenmedi.
-- `HidKeyboard.kt` içindeki bazı yorumlar eski davranışı anlatıyor (ör. "sonra eşleşmiş bilgisayar ve TV'ler sırayla denenir"); geçerli olan `autoCandidates` kodudur.
 
 ## 10. Açık işler
 
-1. 1.3.6'nın Surface denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
-2. Sonraki yayından önce `CHANGELOG_LATEST.md`.
-3. İmza anahtarı dosyasının ortak yedek yerine alınması (sahibi bütün anahtarların tek ortak yerde durmasını istiyor).
-4. PR #1, `iletisim` ve `gh-pages` kalıntılarına ne olacağı (sahibine sorulacak).
+1. 1.4.0'ın TV, Windows 11 ve tablet denemesinin sonucu; olmadıysa tanı metnine göre düzeltme.
+2. İmza anahtarı dosyasının ortak yedek yerine alınması (sahibi bütün anahtarların tek ortak yerde durmasını istiyor).
+3. PR #1, `iletisim` ve `gh-pages` kalıntılarına ne olacağı (sahibine sorulacak).
 
 ## 11. İş günlüğü
 
 En yeni üstte. Her iş buraya tarihli olarak eklenir.
 
+- **2027-01-01 · 1.4.0** Sahibi "4K SMART TV" bağlanıp kopuyor diye bildirdi; her modern cihazda çalışan kumanda istedi ve sormadan yayınlamayı onayladı. Bluetooth bağlantısı durum makinesi olarak yeniden yazıldı, Android TV için Wi-Fi yolu eklendi (Bluetooth'ta yeni Android'lerin reddi aşılamadığı için), ekleme penceresi ve hata kartı türe göre ayrıldı. Ayrıca düzeltilenler: 15 sn'lik eski zamanlayıcının yeni denemeyi kesmesi, açılışta çifte kayıt, arama sürerken bağlanma, pencere açıkken uygulama kapanırsa sonraki açılışta çökme. Deneme: TV protokolü JVM'de, Python ile yazılmış sahte TV'ye karşı (TLS 1.2 ve 1.3; eşleşme, yanlış kod, tuş, metin, reddedilme) geçti; gerisi yalnız derlendi. Gerçek cihazda denenmedi.
 - **2026-12-30** Devir belgesi, `AGENTS.md` ve `CLAUDE.md` eklendi. Kod değişmedi, sürüm çıkmadı.
 - **2026-12-30** Belgeler sahibinin onayıyla ana dala alındı.
 - **2026-12-26 · 1.3.6** Windows uyumu (QoS, rapor yanıtları), eşleştirmeyi uygulamanın yürütmesi, geçici ad. Surface'te denenmedi.

@@ -92,7 +92,7 @@ fun KeyboardPane(hub: Hub) {
             label = { Text("Buraya yazın, anında gönderilir") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { tap(0x28); text = "" }),
+            keyboardActions = KeyboardActions(onSend = { if (mods != 0) tap(0x28) else typer.key(0x28, fromText = true); text = "" }),
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -105,7 +105,7 @@ fun KeyboardPane(hub: Hub) {
         KeyRow {
             Key("Esc") { tap(0x29) }; Key("Tab") { tap(0x2B) }
             Key(null, Icons.Default.Backspace) { tap(0x2A) }; Key("Del") { tap(0x4C) }
-            Key(null, Icons.Default.KeyboardReturn) { tap(0x28) }
+            Key(null, Icons.Default.KeyboardReturn) { if (mods != 0) tap(0x28) else typer.key(0x28, fromText = true) }
         }
         KeyRow {
             Key("Home") { tap(0x4A) }; Key(null, Icons.Default.KeyboardArrowUp) { tap(0x52) }; Key("End") { tap(0x4D) }

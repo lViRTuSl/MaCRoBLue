@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.virtus.macroblue.Hub
 import com.virtus.macroblue.macro.AppSettings
 import kotlinx.coroutines.delay
@@ -69,6 +71,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
     val kb = hub.keyboard
     val haptic = LocalHapticFeedback.current
     val s by rememberUpdatedState(settings)
+    val isTv by hub.keyboard.tvSelected.collectAsStateWithLifecycle()
     // Dokunma noktaları ve sürükleme durumu: parmakların altında halka çizilir.
     var touches by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var dragMode by remember { mutableStateOf(false) }
@@ -97,7 +100,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
-        if (air && gyro != null) sm.registerListener(l, gyro, SensorManager.SENSOR_DELAY_GAME)
+        if (air && !isTv && gyro != null) sm.registerListener(l, gyro, SensorManager.SENSOR_DELAY_GAME)
         onDispose { sm?.unregisterListener(l) }
     }
 
@@ -192,7 +195,7 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (touches.isEmpty()) Text(
-                    "Kaydır: imleç\nDokun: tık · İki parmak dokun: sağ tık\nİki parmak kaydır: kaydırma\nBasılı tut ve kaydır: sürükle",
+                    if (isTv) "Kaydır: yön\nDokun: Tamam · İki parmak dokun: geri\nÜç parmak dokun: ana ekran" else "Kaydır: imleç\nDokun: tık · İki parmak dokun: sağ tık\nİki parmak kaydır: kaydırma\nBasılı tut ve kaydır: sürükle",
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                 )
@@ -220,19 +223,19 @@ fun TouchpadPane(hub: Hub, settings: AppSettings) {
             ) { Icon(Icons.Default.UnfoldMore, "Kaydır", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = air, onClick = { air = !air }, label = { Text("Hava faresi") },
+            if (!isTv) FilterChip(selected = air, onClick = { air = !air }, label = { Text("Hava faresi") },
                 leadingIcon = { Icon(Icons.Default.ScreenRotation, null) })
             AssistChip(onClick = { typing = true }, label = { Text("Yaz") }, leadingIcon = { Icon(Icons.Default.Keyboard, null) })
         }
         // Dizüstü touchpad'i gibi birleşik tuş çubuğu
         Row(Modifier.fillMaxWidth().height(64.dp).glass(RoundedCornerShape(24.dp))) {
-            HoldKey(Modifier.weight(2f).fillMaxSize(), "SOL", null, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
+            HoldKey(Modifier.weight(2f).fillMaxSize(), if (isTv) "TAMAM" else "SOL", null, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
                 onDown = { kb.mouseButton(1, true) }, onUp = { kb.mouseButton(1, false) })
             Box(Modifier.width(1.dp).fillMaxSize().padding(vertical = 14.dp).background(Brand.Stroke))
-            HoldKey(Modifier.weight(1f).fillMaxSize(), null, Icons.Default.Mouse, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
+            HoldKey(Modifier.weight(1f).fillMaxSize(), null, if (isTv) Icons.Default.Home else Icons.Default.Mouse, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
                 onDown = { kb.mouseButton(4, true) }, onUp = { kb.mouseButton(4, false) })
             Box(Modifier.width(1.dp).fillMaxSize().padding(vertical = 14.dp).background(Brand.Stroke))
-            HoldKey(Modifier.weight(2f).fillMaxSize(), "SAĞ", null, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
+            HoldKey(Modifier.weight(2f).fillMaxSize(), if (isTv) "GERİ" else "SAĞ", null, RoundedCornerShape(0.dp), container = Color.Transparent, bordered = false,
                 onDown = { kb.mouseButton(2, true) }, onUp = { kb.mouseButton(2, false) })
         }
     }

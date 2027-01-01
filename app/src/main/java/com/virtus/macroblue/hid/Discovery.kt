@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.update
 enum class DeviceKind(val title: String) { COMPUTER("Bilgisayar"), TV("TV / medya"), PHONE("Telefon / tablet"), OTHER("Diğer") }
 
 /** Bluetooth sınıfından cihaz türünü tahmin eder (kulaklık ve hoparlörler "Diğer" sayılır). */
-fun deviceKind(c: BluetoothClass?): DeviceKind {
+fun deviceKind(c: BluetoothClass?, name: String? = null): DeviceKind {
+    // Bazı televizyonlar kendini başka sınıfta tanıtır; adında TV geçen cihaz televizyondur.
+    if (name != null && Regex("\\bTV\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)) return DeviceKind.TV
     if (c == null) return DeviceKind.OTHER
     return when (c.majorDeviceClass) {
         BluetoothClass.Device.Major.COMPUTER -> DeviceKind.COMPUTER
@@ -40,7 +42,7 @@ fun deviceKind(c: BluetoothClass?): DeviceKind {
 data class NearbyDevice(val name: String, val address: String, val kind: DeviceKind, val bonded: Boolean)
 
 /**
- * Yakındaki bulunabilir cihazları tarar; seçilen cihazla eşleşir ve eşleşme biter bitmez klavye olarak bağlanır.
+ * Yakındaki bulunabilir cihazları tarar; seçilen cihazla eşleşir, sonra karşı cihazın bağlanmasını bekler.
  */
 class Discovery(private val context: Context, private val keyboard: HidKeyboard) {
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -64,7 +66,7 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
                     val name = try { d.name } catch (_: SecurityException) { null } ?: return  // adsız cihazları gösterme
                     val bonded = try { d.bondState == BluetoothDevice.BOND_BONDED } catch (_: SecurityException) { false }
                     val cls: BluetoothClass? = intentClass(intent) ?: runCatching { d.bluetoothClass }.getOrNull()
-                    val nd = NearbyDevice(name, d.address, deviceKind(cls), bonded)
+                    val nd = NearbyDevice(name, d.address, deviceKind(cls, name), bonded)
                     _devices.update { list -> (list.filterNot { it.address == nd.address } + nd).sortedWith(compareBy({ it.kind.ordinal }, { it.name.lowercase() })) }
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_STARTED -> _scanning.value = true
@@ -75,25 +77,13 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
                     keyboard.log("${runCatching { d.name }.getOrNull() ?: d.address}: eşleşme " + when (st) {
                         BluetoothDevice.BOND_BONDED -> "tamam"; BluetoothDevice.BOND_BONDING -> "sürüyor"; else -> "yok / kaldırıldı" })
                     if (d.address != _pairing.value) {
-                        // Eşleşme bilgisayardan başlatıldı (Windows "Cihaz ekle"): bilgisayar birkaç saniyede kendisi
-                        // bağlanmazsa telefondan bağlan. Kullanıcı bu cihazı az önce eşleştirdiği için onun isteğidir.
-                        if (st == BluetoothDevice.BOND_BONDED) {
-                            keyboard.allowNewHost(60)
-                            val kind = deviceKind(intentClassOrNull(d))
-                            if (kind == DeviceKind.COMPUTER || kind == DeviceKind.TV || kind == DeviceKind.OTHER) {
-                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                                    val s = keyboard.status.value
-                                    if (s.state != HidState.CONNECTED && s.state != HidState.CONNECTING) {
-                                        keyboard.log("${runCatching { d.name }.getOrNull() ?: d.address} kendisi bağlanmadı, telefondan bağlanılıyor")
-                                        keyboard.connect(d.address)
-                                    }
-                                }, 4000)
-                            }
-                        }
+                        // Eşleşmeyi karşı cihaz başlattı (Windows "Cihaz ekle", tabletin Bluetooth listesi).
+                        // Yalnız ekleme penceresi açıkken bizi ilgilendirir; yoksa eşleşen şey bir kulaklık olabilir.
+                        if (st == BluetoothDevice.BOND_BONDED && keyboard.accepting) keyboard.awaitHost(d.address)
                         return
                     }
                     when (st) {
-                        BluetoothDevice.BOND_BONDED -> { _pairing.value = null; keyboard.connect(d.address) }
+                        BluetoothDevice.BOND_BONDED -> { _pairing.value = null; keyboard.awaitHost(d.address) }
                         BluetoothDevice.BOND_NONE -> {
                             _pairing.value = null
                             error.value = "Eşleşme tamamlanmadı. İki cihazda da çıkan eşleşme isteğini onaylayın; " +
@@ -148,8 +138,15 @@ class Discovery(private val context: Context, private val keyboard: HidKeyboard)
         } catch (_: SecurityException) { false }
     }
 
+    /** Telefondaki eşleşmeyi siler (temiz eşleşme için). Sistem izin vermezse false. */
     @SuppressLint("MissingPermission")
-    private fun intentClassOrNull(d: BluetoothDevice): BluetoothClass? = runCatching { d.bluetoothClass }.getOrNull()
+    fun unpair(address: String): Boolean {
+        val d = try { adapter?.getRemoteDevice(address) } catch (_: IllegalArgumentException) { null } ?: return false
+        return try {
+            if (d.bondState == BluetoothDevice.BOND_NONE) true
+            else d.javaClass.getMethod("removeBond").invoke(d) as? Boolean ?: false
+        } catch (_: Exception) { false }.also { keyboard.log("Telefondaki eşleşme ${if (it) "silindi" else "SİLİNEMEDİ"}") }
+    }
 
     @Suppress("DEPRECATION")
     private fun device(i: Intent): BluetoothDevice? =
