@@ -277,6 +277,7 @@ private fun BluetoothAdd(hub: Hub, mode: AddMode) {
     val pairing by hub.discovery.pairing.collectAsStateWithLifecycle()
     val pairErr by hub.discovery.error.collectAsStateWithLifecycle()
     val status by bt.status.collectAsStateWithLifecycle()
+    val ready by bt.ready.collectAsStateWithLifecycle()
     var bonded by remember { mutableStateOf(bt.bondedHosts()) }
     var list by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -288,9 +289,19 @@ private fun BluetoothAdd(hub: Hub, mode: AddMode) {
         hub.keyboard.prepareBluetoothPairing()
         bt.start()
         hub.discovery.error.value = null
-        hub.pairingName(true)
-        visible()
         onDispose { hub.discovery.stop(); hub.pairingName(false); bt.endPairing() }
+    }
+    // Klavye hizmeti açılmadan eşleşen cihaz telefonu klavye değil "telefon" olarak kaydeder; bu yüzden önce hizmet, sonra eşleşme.
+    LaunchedEffect(ready) { if (ready) { hub.pairingName(true); visible() } }
+    if (!ready) {
+        if (status.state == HidState.ERROR || status.state == HidState.BT_DISABLED || status.state == HidState.NO_PERMISSION) {
+            Text(status.message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { bt.start() }) { Text("Yeniden dene") }
+                OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } }) { Text("Bluetooth ayarları") }
+            }
+        } else Busy("Klavye hizmeti hazırlanıyor… Eşleştirme birazdan açılacak.")
+        return
     }
     val steps = when (mode) {
         AddMode.PC -> listOf("Telefonda çıkan \"görünür olsun\" isteğine izin ver.",
@@ -304,7 +315,7 @@ private fun BluetoothAdd(hub: Hub, mode: AddMode) {
             "Listeden \"$PAIR_NAME\"u seç. Cihaz telefonu göstermiyorsa aşağıdan onu sen seç.")
     }
     steps.forEachIndexed { i, t -> Text("${i + 1}. $t", style = MaterialTheme.typography.bodyMedium) }
-    Text("Bu cihazda telefon eskiden kalma bir eşleşmeyle duruyorsa önce oradan kaldır.", style = MaterialTheme.typography.bodySmall, color = muted)
+    Text("Daha önce eşleştirdiysen önce o cihazda telefonu kaldır, sonra aşağıda \"Telefondan seç\" ile buradaki eşleşmeyi de sil.", style = MaterialTheme.typography.bodySmall, color = muted)
     when {
         pairing != null -> Busy("Eşleşiyor… iki ekranda da onayla.")
         status.state == HidState.CONNECTING -> Busy("${status.hostName ?: "Cihaz"}: ${status.message ?: "bağlanıyor…"}")

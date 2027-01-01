@@ -52,7 +52,9 @@ class HidKeyboard(private val context: Context) {
 
     @Volatile private var hid: BluetoothHidDevice? = null
     @Volatile private var host: BluetoothDevice? = null
-    @Volatile private var registered = false
+    /** Klavye hizmeti sistemde kayıtlı mı. Kayıtlı değilken eşleşen cihaz telefonu klavye olarak tanımaz. */
+    val ready = MutableStateFlow(false)
+    private var registered: Boolean by ready::value
 
     private val _status = MutableStateFlow(HidStatus())
     val status: StateFlow<HidStatus> = _status.asStateFlow()
@@ -76,6 +78,9 @@ class HidKeyboard(private val context: Context) {
     private var binding = false
     private var stopping = false
     private var registerTries = 0
+    /** Kayıt istendi, sistemin yanıtı bekleniyor. */
+    private var registering = false
+    private var retryPending = false
     /** Bağlanılmak istenen adres. */
     private var target: String? = null
     private var attempt = 0
@@ -117,8 +122,9 @@ class HidKeyboard(private val context: Context) {
         }
         stopping = false
         if (hid != null) {
-            if (!registered) register()
-            else if (silent && host == null && !inFlight) { silentWait = 30_000; begin() }  // uygulama öne geldi: beklemeden dene
+            // Kayıt sürüyorsa araya girme; takıldıysa (hata ekranı) baştan dene.
+            if (!registered && !registering && !retryPending) { registerTries = 0; setState(HidState.STARTING, null); register() }
+            else if (registered && silent && host == null && !inFlight) { silentWait = 30_000; begin() }  // uygulama öne geldi: beklemeden dene
             return
         }
         if (binding) return  // açılışta birkaç yerden çağrılır; ikinci kayıt birincisini bozar
@@ -138,7 +144,7 @@ class HidKeyboard(private val context: Context) {
                 if (profile == BluetoothProfile.HID_DEVICE) {
                     binding = false
                     val had = host != null
-                    hid = null; registered = false; host = null; inFlight = false; gen++
+                    hid = null; registered = false; registering = false; host = null; inFlight = false; gen++
                     clearKeys()
                     setState(HidState.OFF, "Bluetooth hizmeti kapandı.")
                     if (had) onHostDisconnected()
@@ -160,12 +166,34 @@ class HidKeyboard(private val context: Context) {
             android.bluetooth.BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT, 800, 9, 0, 11250,
             android.bluetooth.BluetoothHidDeviceAppQosSettings.MAX,
         )
+        registering = true
         val ok = try { h.registerApp(sdp, null, qos, executor, callback) } catch (e: SecurityException) { false }
-        log("Klavye hizmeti kaydı istendi: ${if (ok) "tamam" else "BAŞARISIZ"}")
-        if (ok) return
-        if (++registerTries < 4) main.postDelayed({ if (!registered && !stopping) register() }, 1_500L * registerTries)
-        else setState(HidState.ERROR, "Klavye hizmeti açılamadı. Başka bir uygulama Bluetooth klavye olarak çalışıyor olabilir; Bluetooth'u kapatıp açın.")
+        log("Klavye hizmeti kaydı ${registerTries + 1}: ${if (ok) "istendi" else "REDDEDİLDİ"}")
+        // Kabul edilen kayıt geri çağrıyla tamamlanır (sistem önce kendi HID tarafını kapatır); gelmezse baştan alınır.
+        if (ok) retryRegister(8_000) else releaseStale()
     }
+
+    /**
+     * Android başarısız kaydın sahibini silmez: eski kayıt kapanırken yapılan tek bir istek bile hizmeti "dolu" bırakır
+     * ve sonraki her istek reddedilir. Bu yüzden her ret ya da sessizlikten sonra önce kayıt bırakılır, sonra yeniden istenir.
+     */
+    @SuppressLint("MissingPermission")
+    private fun releaseStale() {
+        registering = false
+        val freed = try { hid?.unregisterApp() } catch (_: SecurityException) { false } == true
+        log("Takılı kayıt ${if (freed) "bırakıldı" else "bizde değil ya da kapanıyor"}")
+        if (++registerTries < 7) {
+            if (host == null) setState(HidState.STARTING, null)
+            retryRegister(1_500L + 1_000L * registerTries)
+        } else setState(HidState.ERROR, "Klavye hizmeti açılamadı. Telefonun Bluetooth'unu kapatıp aç, sonra \"Yeniden dene\"ye dokun. Başka bir Bluetooth klavye uygulaması açıksa kapat.")
+    }
+
+    private val registerRunnable = Runnable {
+        retryPending = false
+        if (!registered && !stopping && hid != null) { if (registering) releaseStale() else register() }
+    }
+    private fun retryRegister(ms: Long) { cancelRetry(); retryPending = true; main.postDelayed(registerRunnable, ms) }
+    private fun cancelRetry() { retryPending = false; main.removeCallbacks(registerRunnable) }
 
     @SuppressLint("MissingPermission")
     fun stop() = onMain {
@@ -174,9 +202,10 @@ class HidKeyboard(private val context: Context) {
         val h = hid
         try {
             host?.let { h?.disconnect(it) }
-            if (registered) h?.unregisterApp()
+            h?.unregisterApp()
         } catch (_: SecurityException) {}
-        registered = false; host = null; binding = false
+        registered = false; registering = false; host = null; binding = false
+        cancelRetry()
         h?.let { adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, it) }
         hid = null
         setState(HidState.OFF, null)
@@ -493,6 +522,9 @@ class HidKeyboard(private val context: Context) {
             log("Klavye hizmeti ${if (registered) "kayıtlı" else "kayıtlı değil"}")
             val was = this@HidKeyboard.registered
             this@HidKeyboard.registered = registered
+            if (registered) { registering = false; registerTries = 0; cancelRetry() }
+            // Yeni istek beklerken gelen "kayıtlı değil", bırakılan eski kaydın kapanışıdır; 8 sn'lik denetim sürüyor.
+            else if (registering) return@onMain
             if (!registered) {
                 val had = host != null
                 host = null; inFlight = false; gen++
@@ -500,9 +532,7 @@ class HidKeyboard(private val context: Context) {
                 if (had) onHostDisconnected()
                 if (!stopping) {
                     // Sistem kaydı düşürdü (başka uygulama ya da Bluetooth yeniden başladı): yeniden kaydol.
-                    setState(HidState.STARTING, null)
-                    registerTries = 0
-                    main.postDelayed({ if (!stopping && !this@HidKeyboard.registered && hid != null) register() }, 1_500)
+                    if (_status.value.state != HidState.ERROR) { setState(HidState.STARTING, null); retryRegister(2_000) }
                 }
                 return@onMain
             }
@@ -575,12 +605,12 @@ class HidKeyboard(private val context: Context) {
     private fun deviceName(d: BluetoothDevice): String =
         try { d.name ?: d.address } catch (_: SecurityException) { d.address }
 
-    /** Bağlantı günlüğü (en yeni sonda, en fazla 40 satır): tanı için ekranda gösterilir ve kopyalanabilir. */
+    /** Bağlantı günlüğü (en yeni sonda, en fazla 100 satır): tanı için ekranda gösterilir ve kopyalanabilir. */
     val events = MutableStateFlow<List<String>>(emptyList())
 
     fun log(msg: String) {
         val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
-        events.update { (it + "$t $msg").takeLast(40) }
+        events.update { (it + "$t $msg").takeLast(100) }
     }
 
     /** Kısa tanı satırı. */

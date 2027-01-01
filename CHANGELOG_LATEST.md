@@ -1,11 +1,7 @@
-## MaCRoBLue 1.4.0
+## MaCRoBLue 1.4.1
 
-**Bağlantı baştan yazıldı.**
+- **"Klavye hizmeti açılamadı" hatası giderildi.** Android, yarıda kalan bir klavye kaydını kendiliğinden silmiyor ve sonraki her denemeyi reddediyordu (güncelleme ya da uygulamanın yeniden başlaması yetiyordu). Uygulama artık takılı kaydı bırakıp yeniden kaydoluyor.
+- **Hizmet hazır olmadan eşleştirme açılmıyor.** Öyle eşleşen bilgisayar telefonu klavye değil telefon olarak kaydediyor ve "Bağlı değil" kalıyordu.
+- Ayarlar'daki bağlantı tanısı daha ayrıntılı.
 
-- **Android TV / Google TV artık Wi‑Fi ile:** TV'de hazır gelen kumanda hizmetini kullanır. TV'yi listeden seç, ekranında çıkan 6 haneli kodu bir kez yaz. Bluetooth eşleşmesi gerekmez, kopunca kendisi yeniden bağlanır.
-- **Windows 11, tablet ve diğerleri (Bluetooth):** eşleşince uygulama artık hemen araya girmez, önce karşı cihazın bağlanmasını bekler. Güncel Android'ler ve Windows bunu ister.
-- Yeniden deneme sırasında eski bir zamanlayıcının yeni bağlantıyı kesmesi, cihaz değiştirirken eski bağlantı kapanmadan yenisinin denenmesi ve arama sürerken bağlanma hataları giderildi.
-- Ekleme penceresi cihaz türüne göre adım adım yol gösterir. Hata kartı da türe göre çözüm düğmesi verir: Wi‑Fi ile bağlan, Yeniden eşleştir, Tekrar dene.
-- TV'de touchpad kaydırması yön tuşu, dokunma Tamam olur; basılı tutulan yön ve ses tuşları tekrarlar.
-
-**İlk kurulumda:** daha önce eşleşmiş bilgisayar ya da tablet bağlanmıyorsa telefonu o cihazın Bluetooth listesinden bir kez kaldırıp uygulamadan yeniden ekleyin. 1.2.0 ve sonrasının üstüne kurulur.
+**Bir kez gerekli:** 1.4.0 ile eşleşen bilgisayarda "MaCRoBLue Klavye-Mouse"u kaldırın, telefonda da eşleşmeyi silin, sonra Ekle > Bilgisayar ile yeniden ekleyin.
