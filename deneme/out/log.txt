@@ -1,0 +1,232 @@
++ P=com.virtus.macroblue
++ SDK=/usr/local/lib/android/sdk
++ export PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.11.1/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.11.1/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ python3 -c 'import cryptography'
++ python3 -
++ start_tv
++ TV=2532
++ export ANDROID_AVD_HOME=/home/runner/.android/avd
++ python3 -u deneme/faketv.py /tmp/d
++ ANDROID_AVD_HOME=/home/runner/.android/avd
++ mkdir -p /home/runner/.android/avd
++ yes
++ sdkmanager platform-tools emulator 'system-images;android-34;google_apis;x86_64'
+yes: standard output: Broken pipe
++ echo no
++ avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
++ tail -5
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++ emulator -list-avds
+t
++ timeout 90 adb wait-for-device
++ emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+++ seq 90
++ for i in $(seq 90)
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 90)
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 90)
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 90)
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 90)
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 90)
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' 1 = 1 ']'
++ break
++ sleep 15
++ adb root
+restarting adbd as root
++ sleep 3
++ adb wait-for-device
++ adb install -r app/build/outputs/apk/release/app-release.apk
+Performing Streamed Install
+Success
++ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
++ adb shell pm grant com.virtus.macroblue android.permission.BLUETOOTH_CONNECT
++ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
++ adb shell pm grant com.virtus.macroblue android.permission.BLUETOOTH_SCAN
++ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
++ adb shell pm grant com.virtus.macroblue android.permission.BLUETOOTH_ADVERTISE
++ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
++ adb shell pm grant com.virtus.macroblue android.permission.POST_NOTIFICATIONS
+++ adb shell stat -c %u /data/data/com.virtus.macroblue
+++ tr -d '\r'
++ U=10192
++ adb shell mkdir -p /data/data/com.virtus.macroblue/files
++ adb push /tmp/d/state.json /data/data/com.virtus.macroblue/files/
+/tmp/d/state.json: 1 file pushed, 0 skipped. 3.9 MB/s (350 bytes in 0.000s)
++ adb push /tmp/d/tv_identity /data/data/com.virtus.macroblue/files/
+/tmp/d/tv_identity: 1 file pushed, 0 skipped. 30.2 MB/s (2529 bytes in 0.000s)
++ adb shell 'chown -R 10192:10192 /data/data/com.virtus.macroblue/files; restorecon -R /data/data/com.virtus.macroblue'
+SELinux: Loaded file context from:
+		/system/etc/selinux/plat_file_contexts
+		/system_ext/etc/selinux/system_ext_file_contexts
+		/vendor/etc/selinux/vendor_file_contexts
++ adb shell settings put secure lock_screen_show_silent_notifications 1
++ adb shell settings put secure lock_screen_show_notifications 1
++ adb shell am start -W -n com.virtus.macroblue/.MainActivity
+Starting: Intent { cmp=com.virtus.macroblue/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.virtus.macroblue/.MainActivity
+TotalTime: 2183
+WaitTime: 2187
+Complete
++ sleep 10
++ adb shell input keyevent HOME
++ sleep 2
++ adb shell cmd statusbar expand-notifications
++ sleep 3
++ shot 1_shade
++ adb exec-out screencap -p
++ tapd 'Ses aç'
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - 'Ses aç'
+++ cat /tmp/xy
++ echo 'DOKUN Ses aç @ 378 762'
+DOKUN Ses aç @ 378 762
++ '[' -s /tmp/xy ']'
+++ cat /tmp/xy
++ adb shell input tap 378 762
++ sleep 2
++ tapd 'Oynat / duraklat'
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - 'Oynat / duraklat'
+++ cat /tmp/xy
++ echo 'DOKUN Oynat / duraklat @ 795 762'
+DOKUN Oynat / duraklat @ 795 762
++ '[' -s /tmp/xy ']'
+++ cat /tmp/xy
++ adb shell input tap 795 762
++ sleep 2
++ tapd Collapse
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - Collapse
+++ cat /tmp/xy
++ echo 'DOKUN Collapse @ 964 641'
+DOKUN Collapse @ 964 641
++ '[' -s /tmp/xy ']'
+++ cat /tmp/xy
++ adb shell input tap 964 641
++ sleep 2
++ shot 2_collapsed
++ adb exec-out screencap -p
++ tapd 'Ses kıs'
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - 'Ses kıs'
+++ cat /tmp/xy
++ echo 'DOKUN Ses kıs @ 231 701'
+DOKUN Ses kıs @ 231 701
++ '[' -s /tmp/xy ']'
+++ cat /tmp/xy
++ adb shell input tap 231 701
++ sleep 2
++ tapd Sonraki
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - Sonraki
+++ cat /tmp/xy
++ echo 'DOKUN Sonraki @ 838 701'
+DOKUN Sonraki @ 838 701
++ '[' -s /tmp/xy ']'
+++ cat /tmp/xy
++ adb shell input tap 838 701
++ sleep 2
++ adb shell settings put system font_scale 1.3
++ sleep 4
++ shot 3_bigfont
++ adb exec-out screencap -p
++ adb shell settings put system font_scale 1.0
++ sleep 3
++ kill 2532
++ sleep 9
++ shot 4_lost
++ adb exec-out screencap -p
++ start_tv
++ TV=3479
++ sleep 1
++ python3 -u deneme/faketv.py /tmp/d
++ tapd Bağlan
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - Bağlan
+++ cat /tmp/xy
++ echo 'DOKUN Bağlan @ '
+DOKUN Bağlan @ 
++ '[' -s /tmp/xy ']'
++ sleep 2
++ sleep 3
++ shot 5_reconnect
++ adb exec-out screencap -p
++ adb shell locksettings set-pin 1234
++ adb shell input keyevent SLEEP
++ sleep 2
++ adb shell input keyevent WAKEUP
++ sleep 3
++ shot 8_lock
++ adb exec-out screencap -p
++ tapd Sonraki
++ timeout 20 adb shell uiautomator dump /sdcard/u.xml
++ adb shell cat /sdcard/u.xml
++ python3 - Sonraki
+++ cat /tmp/xy
++ echo 'DOKUN Sonraki @ 838 709'
+DOKUN Sonraki @ 838 709
++ '[' -s /tmp/xy ']'
+++ cat /tmp/xy
++ adb shell input tap 838 709
++ sleep 2
++ shot 9_lock_tap
++ adb exec-out screencap -p
++ echo '--- TV'
+--- TV
++ cat /home/runner/work/MaCRoBLue/MaCRoBLue/deneme/out/tv.txt
+CONFIG [615]
+ACTIVE {1: [615]}
+KEY {1: [24], 2: [3]}
+KEY {1: [85], 2: [3]}
+KEY {1: [25], 2: [3]}
+KEY {1: [87], 2: [3]}
+CONFIG [615]
+ACTIVE {1: [615]}
+KEY {1: [87], 2: [3]}
++ echo '--- SÜREÇ'
+--- SÜREÇ
++ adb shell pidof com.virtus.macroblue
+4434
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|Bad notification|RemoteServiceException|E AndroidRuntime'
++ head -20
++ kill 3479
++ adb emu kill
+OK: killing emulator, bye bye
+OK
++ sleep 2
++ adb kill-server
++ date
+Fri Jan  1 22:41:32 UTC 2027
