@@ -16,7 +16,7 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-      - run: timeout 900 bash deneme/run.sh || true
+      - run: timeout -k 5 480 bash deneme/run.sh > /dev/null 2>&1 < /dev/null || true; pkill -f qemu-system || true; adb kill-server || true
       - run: |
           git config user.name deneme; git config user.email deneme@users.noreply.github.com
           git add -f deneme/out; git commit -qm "deneme sonucu [skip ci]"; git push origin HEAD:${GITHUB_REF_NAME}

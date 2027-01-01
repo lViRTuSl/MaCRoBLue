@@ -1,6 +1,6 @@
 #!/bin/bash
 # Geçici deneme: bildirim kumandası emülatörde
-O=$PWD/deneme/out; mkdir -p $O /tmp/d; exec > >(tee $O/log.txt) 2>&1
+O=$PWD/deneme/out; mkdir -p $O /tmp/d; exec > $O/log.txt 2>&1 < /dev/null; set -x
 P=com.virtus.macroblue; SDK=$ANDROID_HOME; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
 python3 -c "import cryptography" || pip install cryptography
 python3 - <<'PY'
@@ -20,7 +20,7 @@ start_tv
 yes | sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null 2>&1
 echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null 2>&1
 emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072 > /tmp/emu.txt 2>&1 &
-adb wait-for-device; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 15
+timeout 90 adb wait-for-device; emulator -accel-check; tail -5 /tmp/emu.txt; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 15
 adb root; sleep 3; adb wait-for-device
 adb install -r app/build/outputs/apk/release/app-release.apk
 for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$p; done
@@ -28,7 +28,7 @@ U=$(adb shell stat -c %u /data/data/$P | tr -d '\r'); adb shell mkdir -p /data/d
 adb push /tmp/d/state.json /data/data/$P/files/; adb push /tmp/d/tv_identity /data/data/$P/files/
 adb shell "chown -R $U:$U /data/data/$P/files; restorecon -R /data/data/$P"
 shot(){ adb exec-out screencap -p > $O/$1.png; }
-tapd(){ adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml > $O/ui.xml; python3 - "$1" > /tmp/xy <<'PY'
+tapd(){ timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml > $O/ui.xml; python3 - "$1" > /tmp/xy <<'PY'
 import re,sys
 for n in re.findall(r'<node [^>]*>',open('deneme/out/ui.xml',encoding='utf8').read()):
     if f'content-desc="{sys.argv[1]}"' in n or f'text="{sys.argv[1]}"' in n:
@@ -46,3 +46,5 @@ adb shell cmd uimode night yes; sleep 4; shot 7_dark
 kill $TV; sleep 8; shot 8_lost; start_tv; sleep 2; tapd "Bağlan"; sleep 4; shot 9_reconnect; cat $O/tv.txt
 adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 3; shot 10_lock; tapd "Ses aç"; shot 11_lock_tap
 echo "--- TV"; cat $O/tv.txt; echo "--- SÜREÇ"; adb shell pidof $P; adb logcat -d | grep -E "FATAL EXCEPTION|Bad notification|RemoteServiceException|E AndroidRuntime" | head -20
+
+kill $TV; adb emu kill; sleep 2; adb kill-server; date
