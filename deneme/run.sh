@@ -17,10 +17,11 @@ json.dump({"settings":{"lastHost":"tv:Salon TV","autoUpdateCheck":False,"devices
 PY
 start_tv(){ python3 -u deneme/faketv.py /tmp/d >> $O/tv.txt 2>&1 & TV=$!; }
 start_tv
-yes | sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null 2>&1
-echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null 2>&1
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+yes | sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" 2>&1 | tail -3
+echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 2>&1 | tail -5; emulator -list-avds
 emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072 > /tmp/emu.txt 2>&1 &
-timeout 90 adb wait-for-device; emulator -accel-check; tail -5 /tmp/emu.txt; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 15
+timeout 90 adb wait-for-device || { tail -20 /tmp/emu.txt; emulator -accel-check; kill $TV; adb kill-server; exit; }; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 15
 adb root; sleep 3; adb wait-for-device
 adb install -r app/build/outputs/apk/release/app-release.apk
 for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$p; done
