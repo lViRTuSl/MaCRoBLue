@@ -1,0 +1,5 @@
+<resources>
+    <color name="nc_fg">#F2FFFFFF</color>
+    <color name="nc_btn">#22FFFFFF</color>
+    <color name="nc_ripple">#44FFFFFF</color>
+</resources>
