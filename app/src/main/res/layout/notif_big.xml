@@ -15,16 +15,17 @@
             android:src="@drawable/nc_prev" android:tint="@color/nc_fg" android:contentDescription="Önceki" />
         <ImageButton android:id="@+id/play" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn_accent" android:scaleType="center"
-            android:src="@drawable/nc_play" android:tint="#FFFFFFFF" android:contentDescription="Oynat / duraklat" />
+            android:src="@drawable/nc_play" android:tint="@color/nc_fg" android:contentDescription="Oynat / duraklat" />
         <ImageButton android:id="@+id/next" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn" android:scaleType="center"
             android:src="@drawable/nc_next" android:tint="@color/nc_fg" android:contentDescription="Sonraki" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/row_info" android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center_vertical" android:orientation="horizontal">
+    <LinearLayout android:id="@+id/row_info" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/nc_btn" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="2dp">
         <TextView android:id="@+id/info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end"
             android:maxLines="2" android:textColor="@color/nc_fg" android:textSize="14sp" />
         <TextView android:id="@+id/connect" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="8dp" android:background="@drawable/nc_btn_accent"
-            android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:text="Bağlan" android:textColor="#FFFFFFFF" android:textSize="14sp" />
+            android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:text="Bağlan" android:textColor="@color/nc_fg" android:textSize="14sp" />
     </LinearLayout>
     <LinearLayout android:id="@+id/row_tv" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
         <ImageButton android:id="@+id/back" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1"

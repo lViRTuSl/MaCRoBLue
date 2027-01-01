@@ -1,361 +1,0 @@
-+ P=com.virtus.macroblue
-+ SDK=/usr/local/lib/android/sdk
-+ export PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.11.1/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
-+ PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.11.1/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
-+ python3 -c 'import cryptography'
-+ python3 -
-+ start_tv
-+ TV=2648
-+ export ANDROID_AVD_HOME=/home/runner/.android/avd
-+ ANDROID_AVD_HOME=/home/runner/.android/avd
-+ mkdir -p /home/runner/.android/avd
-+ python3 -u deneme/faketv.py /tmp/d
-+ yes
-+ sdkmanager platform-tools emulator 'system-images;android-34;google_apis;x86_64'
-+ tail -3
-Loading package information...                                                  Loading local repository...                                                     [                                       ] 3% Loading local repository...        [                                       ] 3% Fetch remote repository...         [=                                      ] 3% Fetch remote repository...         [=                                      ] 4% Fetch remote repository...         [=                                      ] 5% Fetch remote repository...         [==                                     ] 5% Fetch remote repository...         [==                                     ] 6% Fetch remote repository...         [==                                     ] 7% Fetch remote repository...         [==                                     ] 7% Computing updates...               [===                                    ] 8% Computing updates...               [===                                    ] 10% Computing updates...              [===                                    ] 10% Installing Android Emulator       [===                                    ] 10% Downloading emulator-linux_x64-169[====                                   ] 10% Downloading emulator-linux_x64-169[====                                   ] 11% Downloading emulator-linux_x64-169[====                                   ] 12% Downloading emulator-linux_x64-169[=====                                  ] 13% Downloading emulator-linux_x64-169[=====                                  ] 14% Downloading emulator-linux_x64-169[=====                                  ] 15% Downloading emulator-linux_x64-169[======                                 ] 15% Downloading emulator-linux_x64-169[======                                 ] 16% Downloading emulator-linux_x64-169[======                                 ] 17% Downloading emulator-linux_x64-169[=======                                ] 18% Downloading emulator-linux_x64-169[=======                                ] 19% Downloading emulator-linux_x64-169[=======                                ] 20% Downloading emulator-linux_x64-169[========                               ] 20% Downloading emulator-linux_x64-169[========                               ] 21% Downloading emulator-linux_x64-169[========                               ] 21% Unzipping...                      [========                               ] 21% Unzipping... emulator/            [========                               ] 21% Unzipping... emulator/resources/  [========                               ] 21% Unzipping... emulator/qsn         [========                               ] 21% Unzipping... emulator/emulator    [========                               ] 21% Unzipping... emulator/netsimd     [========                               ] 22% Unzipping... emulator/netsimd     [========                               ] 22% Unzipping... emulator/bin64/      [========                               ] 22% Unzipping... emulator/qemu/       [========                               ] 22% Unzipping... emulator/NOTICE.txt  [========                               ] 22% Unzipping... emulator/crashpad_han[========                               ] 22% Unzipping... emulator/source.prope[========                               ] 22% Unzipping... emulator/nimble_bridg[========                               ] 22% Unzipping... emulator/LICENSE     [========                               ] 22% Unzipping... emulator/lib/        [========                               ] 22% Unzipping... emulator/qemu-img    [========                               ] 22% Unzipping... emulator/include/    [========                               ] 22% Unzipping... emulator/NOTICE.csv  [========                               ] 22% Unzipping... emulator/lib64/      [========                               ] 22% Unzipping... emulator/emulator-che[========                               ] 22% Unzipping... emulator/crashreport [========                               ] 22% Unzipping... emulator/mksdcard    [========                               ] 22% Unzipping... emulator/resources/To[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/To[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/To[========                               ] 22% Unzipping... emulator/resources/ma[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/sk[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/ma[========                               ] 22% Unzipping... emulator/resources/po[========                               ] 22% Unzipping... emulator/resources/ma[=========                              ] 23% Unzipping... emulator/resources/ma[=========                              ] 23% Unzipping... emulator/resources/sk[=========                              ] 23% Unzipping... emulator/resources/ma[=========                              ] 23% Unzipping... emulator/bin64/e2fsck[=========                              ] 23% Unzipping... emulator/bin64/fsck.e[=========                              ] 23% Unzipping... emulator/bin64/tune2f[=========                              ] 23% Unzipping... emulator/bin64/resize[=========                              ] 23% Unzipping... emulator/bin64/mkfs.e[=========                              ] 23% Unzipping... emulator/qemu/linux-x[=========                              ] 24% Unzipping... emulator/qemu/linux-x[=========                              ] 25% Unzipping... emulator/qemu/linux-x[==========                             ] 25% Unzipping... emulator/qemu/linux-x[==========                             ] 26% Unzipping... emulator/qemu/linux-x[==========                             ] 26% Unzipping... emulator/lib/emulator[==========                             ] 26% Unzipping... emulator/lib/rtc_serv[==========                             ] 26% Unzipping... emulator/lib/advanced[==========                             ] 26% Unzipping... emulator/lib/cmake/  [==========                             ] 26% Unzipping... emulator/lib/emulator[==========                             ] 26% Unzipping... emulator/lib/control_[==========                             ] 26% Unzipping... emulator/lib/emulated[==========                             ] 26% Unzipping... emulator/lib/rtc_serv[==========                             ] 26% Unzipping... emulator/lib/emu-orig[==========                             ] 26% Unzipping... emulator/lib/hardware[==========                             ] 26% Unzipping... emulator/lib/pkgconfi[==========                             ] 26% Unzipping... emulator/lib/pc-bios/[==========                             ] 26% Unzipping... emulator/lib/snapshot[==========                             ] 26% Unzipping... emulator/lib/adb_serv[==========                             ] 26% Unzipping... emulator/lib/hostapd.[==========                             ] 26% Unzipping... emulator/lib/grpc_end[==========                             ] 26% Unzipping... emulator/lib/ca-bundl[==========                             ] 26% Unzipping... emulator/lib/ui_contr[==========                             ] 26% Unzipping... emulator/lib/snapshot[==========                             ] 26% Unzipping... emulator/lib/ice_conf[==========                             ] 26% Unzipping... emulator/lib/libflatb[==========                             ] 26% Unzipping... emulator/lib/emulator[==========                             ] 26% Unzipping... emulator/lib/waterfal[==========                             ] 26% Unzipping... emulator/lib/emulated[==========                             ] 26% Unzipping... emulator/lib/cmake/fl[==========                             ] 26% Unzipping... emulator/lib/pkgconfi[==========                             ] 26% Unzipping... emulator/lib/pc-bios/[==========                             ] 26% Unzipping... emulator/include/flat[==========                             ] 26% Unzipping... emulator/lib64/libgli[==========                             ] 26% Unzipping... emulator/lib64/libpro[==========                             ] 26% Unzipping... emulator/lib64/qt/   [==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/libgfx[==========                             ] 26% Unzipping... emulator/lib64/gles_l[==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/vulkan[==========                             ] 26% Unzipping... emulator/lib64/gles_s[==========                             ] 26% Unzipping... emulator/lib64/libemu[==========                             ] 26% Unzipping... emulator/lib64/libpro[==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/libtcm[==========                             ] 26% Unzipping... emulator/lib64/libima[==========                             ] 26% Unzipping... emulator/lib64/libc++[==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/libabs[==========                             ] 26% Unzipping... emulator/lib64/gles_a[==========                             ] 26% Unzipping... emulator/lib64/libsha[==========                             ] 26% Unzipping... emulator/lib64/libc++[==========                             ] 26% Unzipping... emulator/lib64/qt/res[==========                             ] 26% Unzipping... emulator/lib64/qt/lib[==========                             ] 26% Unzipping... emulator/lib64/qt/tra[==========                             ] 26% Unzipping... emulator/lib64/qt/plu[==========                             ] 26% Unzipping... emulator/lib64/qt/res[==========                             ] 27% Unzipping... emulator/lib64/qt/res[==========                             ] 27% Unzipping... emulator/lib64/qt/lib[===========                            ] 28% Unzipping... emulator/lib64/qt/lib[===========                            ] 29% Unzipping... emulator/lib64/qt/lib[===========                            ] 30% Unzipping... emulator/lib64/qt/lib[============                           ] 30% Unzipping... emulator/lib64/qt/lib[============                           ] 30% Unzipping... emulator/lib64/qt/tra[============                           ] 30% Unzipping... emulator/lib64/qt/plu[============                           ] 30% Unzipping... emulator/lib64/gles_l[============                           ] 31% Unzipping... emulator/lib64/gles_l[============                           ] 31% Unzipping... emulator/lib64/vulkan[============                           ] 32% Unzipping... emulator/lib64/vulkan[============                           ] 32% Unzipping... emulator/lib64/gles_s[============                           ] 32% Unzipping... emulator/lib64/gles_a[=============                          ] 33% Unzipping... emulator/lib64/gles_a[=====================                  ] 55% Unzipping... emulator/lib64/gles_a[=====================                  ] 55% Installing Google APIs Intel x86_6[=====================                  ] 55% Downloading x86_64-34_r14.zip... e[======================                 ] 55% Downloading x86_64-34_r14.zip... e[======================                 ] 56% Downloading x86_64-34_r14.zip... e[======================                 ] 57% Downloading x86_64-34_r14.zip... e[=======================                ] 58% Downloading x86_64-34_r14.zip... e[=======================                ] 59% Downloading x86_64-34_r14.zip... e[=======================                ] 60% Downloading x86_64-34_r14.zip... e[========================               ] 60% Downloading x86_64-34_r14.zip... e[========================               ] 61% Downloading x86_64-34_r14.zip... e[========================               ] 62% Downloading x86_64-34_r14.zip... e[=========================              ] 63% Downloading x86_64-34_r14.zip... e[=========================              ] 64% Downloading x86_64-34_r14.zip... e[=========================              ] 65% Downloading x86_64-34_r14.zip... e[==========================             ] 65% Downloading x86_64-34_r14.zip... e[==========================             ] 66% Downloading x86_64-34_r14.zip... e[==========================             ] 66% Unzipping... emulator/lib64/gles_a[==========================             ] 66% Unzipping... x86_64/NOTICE.txt    [==========================             ] 66% Unzipping... x86_64/VerifiedBootPa[==========================             ] 66% Unzipping... x86_64/advancedFeatur[==========================             ] 66% Unzipping... x86_64/build.prop    [==========================             ] 66% Unzipping... x86_64/encryptionkey.[==========================             ] 66% Unzipping... x86_64/kernel-ranchu [==========================             ] 66% Unzipping... x86_64/ramdisk.img   [==========================             ] 66% Unzipping... x86_64/source.propert[==========================             ] 66% Unzipping... x86_64/system.img    [==========================             ] 67% Unzipping... x86_64/system.img    [===========================            ] 68% Unzipping... x86_64/system.img    [===========================            ] 69% Unzipping... x86_64/system.img    [===========================            ] 70% Unzipping... x86_64/system.img    [============================           ] 70% Unzipping... x86_64/system.img    [============================           ] 71% Unzipping... x86_64/system.img    [============================           ] 72% Unzipping... x86_64/system.img    [=============================          ] 73% Unzipping... x86_64/system.img    [=============================          ] 74% Unzipping... x86_64/system.img    [=============================          ] 75% Unzipping... x86_64/system.img    [==============================         ] 75% Unzipping... x86_64/system.img    [==============================         ] 76% Unzipping... x86_64/system.img    [==============================         ] 77% Unzipping... x86_64/system.img    [==============================         ] 77% Unzipping... x86_64/userdata.img  [==============================         ] 77% Unzipping... x86_64/vendor.img    [==============================         ] 77% Unzipping... x86_64/data/local.pro[==============================         ] 77% Unzipping... x86_64/data/misc/Gold[==============================         ] 77% Unzipping... x86_64/data/misc/apns[==============================         ] 77% Unzipping... x86_64/data/misc/emul[==============================         ] 77% Unzipping... x86_64/data/misc/gcec[==============================         ] 77% Unzipping... x86_64/data/misc/mode[==============================         ] 77% Unzipping... x86_64/data/misc/pixe[==============================         ] 78% Unzipping... x86_64/data/misc/pixe[=======================================] 100% Unzipping... x86_64/data/misc/pix
-
-yes: standard output: Broken pipe
-+ echo no
-+ avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
-+ tail -5
-Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
-+ emulator -list-avds
-t
-+ timeout 90 adb wait-for-device
-+ emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072
-* daemon not running; starting now at tcp:5037
-* daemon started successfully
-++ seq 90
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ tr -d '\r'
-++ adb shell getprop sys.boot_completed
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' '' = 1 ']'
-+ sleep 3
-+ for i in $(seq 90)
-++ adb shell getprop sys.boot_completed
-++ tr -d '\r'
-+ '[' 1 = 1 ']'
-+ break
-+ sleep 15
-+ adb root
-+ sleep 3
-+ adb wait-for-device
-+ adb install -r app/build/outputs/apk/release/app-release.apk
-Performing Streamed Install
-Success
-+ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
-+ adb shell pm grant com.virtus.macroblue android.permission.BLUETOOTH_CONNECT
-+ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
-+ adb shell pm grant com.virtus.macroblue android.permission.BLUETOOTH_SCAN
-+ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
-+ adb shell pm grant com.virtus.macroblue android.permission.BLUETOOTH_ADVERTISE
-+ for p in BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE POST_NOTIFICATIONS
-+ adb shell pm grant com.virtus.macroblue android.permission.POST_NOTIFICATIONS
-++ adb shell stat -c %u /data/data/com.virtus.macroblue
-++ tr -d '\r'
-+ U=10192
-+ adb shell mkdir -p /data/data/com.virtus.macroblue/files
-+ adb push /tmp/d/state.json /data/data/com.virtus.macroblue/files/
-/tmp/d/state.json: 1 file pushed, 0 skipped. 2.6 MB/s (268 bytes in 0.000s)
-+ adb push /tmp/d/tv_identity /data/data/com.virtus.macroblue/files/
-/tmp/d/tv_identity: 1 file pushed, 0 skipped. 36.7 MB/s (2529 bytes in 0.000s)
-+ adb shell 'chown -R 10192:10192 /data/data/com.virtus.macroblue/files; restorecon -R /data/data/com.virtus.macroblue'
-SELinux: Loaded file context from:
-		/system/etc/selinux/plat_file_contexts
-		/system_ext/etc/selinux/system_ext_file_contexts
-		/vendor/etc/selinux/vendor_file_contexts
-+ adb shell am start -W -n com.virtus.macroblue/.MainActivity
-Starting: Intent { cmp=com.virtus.macroblue/.MainActivity }
-Status: ok
-LaunchState: COLD
-Activity: com.virtus.macroblue/.MainActivity
-TotalTime: 3134
-WaitTime: 3143
-Complete
-+ sleep 12
-+ shot 1_app
-+ adb exec-out screencap -p
-+ adb shell input keyevent HOME
-+ sleep 2
-+ adb shell cmd statusbar expand-notifications
-+ sleep 3
-+ shot 2_shade
-+ adb exec-out screencap -p
-+ tapd 'Ses aç'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Ses aç'
-++ cat /tmp/xy
-+ echo 'DOKUN Ses aç @ 378 893'
-DOKUN Ses aç @ 378 893
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 378 893
-+ sleep 2
-+ tapd Sessiz
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - Sessiz
-++ cat /tmp/xy
-+ echo 'DOKUN Sessiz @ 517 893'
-DOKUN Sessiz @ 517 893
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 517 893
-+ sleep 2
-+ tapd 'Oynat / duraklat'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Oynat / duraklat'
-++ cat /tmp/xy
-+ echo 'DOKUN Oynat / duraklat @ 795 893'
-DOKUN Oynat / duraklat @ 795 893
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 795 893
-+ sleep 2
-+ tapd Önceki
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - Önceki
-++ cat /tmp/xy
-+ echo 'DOKUN Önceki @ 656 893'
-DOKUN Önceki @ 656 893
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 656 893
-+ sleep 2
-+ tapd Sonraki
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - Sonraki
-++ cat /tmp/xy
-+ echo 'DOKUN Sonraki @ 934 893'
-DOKUN Sonraki @ 934 893
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 934 893
-+ sleep 2
-+ tapd 'Ses kıs'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Ses kıs'
-++ cat /tmp/xy
-+ echo 'DOKUN Ses kıs @ 240 893'
-DOKUN Ses kıs @ 240 893
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 240 893
-+ sleep 2
-+ echo '--- TV'
---- TV
-+ cat /home/runner/work/MaCRoBLue/MaCRoBLue/deneme/out/tv.txt
-CONFIG [615]
-ACTIVE {1: [615]}
-KEY {1: [24], 2: [3]}
-KEY {1: [164], 2: [3]}
-KEY {1: [85], 2: [3]}
-KEY {1: [88], 2: [3]}
-KEY {1: [87], 2: [3]}
-KEY {1: [25], 2: [3]}
-+ adb shell input swipe 540 500 540 1100 400
-+ sleep 2
-+ shot 3_expanded
-+ adb exec-out screencap -p
-+ tapd 'Ana ekran'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Ana ekran'
-++ cat /tmp/xy
-+ echo 'DOKUN Ana ekran @ 483 1035'
-DOKUN Ana ekran @ 483 1035
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 483 1035
-+ sleep 2
-+ tapd 'Kanal yukarı'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Kanal yukarı'
-++ cat /tmp/xy
-+ echo 'DOKUN Kanal yukarı @ 899 1035'
-DOKUN Kanal yukarı @ 899 1035
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 899 1035
-+ sleep 2
-+ tapd Geri
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - Geri
-++ cat /tmp/xy
-+ echo 'DOKUN Geri @ 275 1035'
-DOKUN Geri @ 275 1035
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 275 1035
-+ sleep 2
-+ tapd 'Kanal aşağı'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Kanal aşağı'
-++ cat /tmp/xy
-+ echo 'DOKUN Kanal aşağı @ 691 1035'
-DOKUN Kanal aşağı @ 691 1035
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 691 1035
-+ sleep 2
-+ tapd Bilgisayar
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - Bilgisayar
-++ cat /tmp/xy
-+ echo 'DOKUN Bilgisayar @ 795 1161'
-DOKUN Bilgisayar @ 795 1161
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 795 1161
-+ sleep 2
-+ sleep 1
-+ shot 4_switch_pc
-+ adb exec-out screencap -p
-+ sleep 12
-+ shot 5_pc_fail
-+ adb exec-out screencap -p
-+ tapd 'Salon TV'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Salon TV'
-++ cat /tmp/xy
-+ echo 'DOKUN Salon TV @ '
-DOKUN Salon TV @ 
-+ '[' -s /tmp/xy ']'
-+ sleep 2
-+ sleep 3
-+ shot 6_back_tv
-+ adb exec-out screencap -p
-+ adb shell cmd uimode night yes
-Night mode: yes
-+ sleep 4
-+ shot 7_dark
-+ adb exec-out screencap -p
-+ kill 2648
-+ sleep 8
-+ shot 8_lost
-+ adb exec-out screencap -p
-+ start_tv
-+ TV=3633
-+ python3 -u deneme/faketv.py /tmp/d
-+ sleep 2
-+ tapd Bağlan
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - Bağlan
-++ cat /tmp/xy
-+ echo 'DOKUN Bağlan @ 792 803'
-DOKUN Bağlan @ 792 803
-+ '[' -s /tmp/xy ']'
-++ cat /tmp/xy
-+ adb shell input tap 792 803
-+ sleep 2
-+ sleep 4
-+ shot 9_reconnect
-+ adb exec-out screencap -p
-+ cat /home/runner/work/MaCRoBLue/MaCRoBLue/deneme/out/tv.txt
-CONFIG [615]
-ACTIVE {1: [615]}
-KEY {1: [24], 2: [3]}
-KEY {1: [164], 2: [3]}
-KEY {1: [85], 2: [3]}
-KEY {1: [88], 2: [3]}
-KEY {1: [87], 2: [3]}
-KEY {1: [25], 2: [3]}
-KEY {1: [3], 2: [3]}
-KEY {1: [166], 2: [3]}
-KEY {1: [4], 2: [3]}
-KEY {1: [167], 2: [3]}
-+ adb shell locksettings set-pin 1234
-+ adb shell input keyevent SLEEP
-+ sleep 2
-+ adb shell input keyevent WAKEUP
-+ sleep 3
-+ shot 10_lock
-+ adb exec-out screencap -p
-+ tapd 'Ses aç'
-+ timeout 20 adb shell uiautomator dump /sdcard/u.xml
-+ adb shell cat /sdcard/u.xml
-+ python3 - 'Ses aç'
-++ cat /tmp/xy
-+ echo 'DOKUN Ses aç @ '
-DOKUN Ses aç @ 
-+ '[' -s /tmp/xy ']'
-+ sleep 2
-+ shot 11_lock_tap
-+ adb exec-out screencap -p
-+ echo '--- TV'
---- TV
-+ cat /home/runner/work/MaCRoBLue/MaCRoBLue/deneme/out/tv.txt
-CONFIG [615]
-ACTIVE {1: [615]}
-KEY {1: [24], 2: [3]}
-KEY {1: [164], 2: [3]}
-KEY {1: [85], 2: [3]}
-KEY {1: [88], 2: [3]}
-KEY {1: [87], 2: [3]}
-KEY {1: [25], 2: [3]}
-KEY {1: [3], 2: [3]}
-KEY {1: [166], 2: [3]}
-KEY {1: [4], 2: [3]}
-KEY {1: [167], 2: [3]}
-+ echo '--- SÜREÇ'
---- SÜREÇ
-+ adb shell pidof com.virtus.macroblue
-4122
-+ grep -E 'FATAL EXCEPTION|Bad notification|RemoteServiceException|E AndroidRuntime'
-+ head -20
-+ adb logcat -d
-+ kill 3633
-+ adb emu kill
-OK: killing emulator, bye bye
-OK
-+ sleep 2
-+ adb kill-server
-+ date
-Fri Jan  1 22:26:00 UTC 2027

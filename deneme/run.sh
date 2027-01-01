@@ -13,12 +13,12 @@ k=rsa.generate_private_key(65537,2048); n=x509.Name([x509.NameAttribute(NameOID.
 c=x509.CertificateBuilder().subject_name(n).issuer_name(n).public_key(k.public_key()).serial_number(7).not_valid_before(datetime.datetime(2020,1,1)).not_valid_after(datetime.datetime(2040,1,1)).sign(k,hashes.SHA256())
 open('/tmp/d/client.pem','wb').write(c.public_bytes(s.Encoding.PEM)); b=lambda x: base64.b64encode(x).decode()
 open('/tmp/d/tv_identity','w').write(b(k.private_bytes(s.Encoding.DER,s.PrivateFormat.PKCS8,s.NoEncryption()))+'\n'+b(c.public_bytes(s.Encoding.DER)))
-json.dump({"settings":{"lastHost":"tv:Salon TV","autoUpdateCheck":False,"devices":[{"address":"tv:Salon TV","name":"Salon TV","kind":"TV","lastUsed":2,"host":"10.0.2.2"},{"address":"02:00:00:00:00:11","name":"Bilgisayar","kind":"COMPUTER","lastUsed":1}]}},open('/tmp/d/state.json','w'))
+json.dump({"settings":{"lastHost":"tv:Salon TV","autoUpdateCheck":False,"devices":[{"address":"tv:Salon TV","name":"Salon TV","kind":"TV","lastUsed":2,"host":"10.0.2.2"},{"address":"tv:Yatak TV","name":"Yatak TV","kind":"TV","host":"10.0.2.2"},{"address":"02:00:00:00:00:11","name":"Bilgisayar","kind":"COMPUTER","lastUsed":1}]}},open('/tmp/d/state.json','w'))
 PY
 start_tv(){ python3 -u deneme/faketv.py /tmp/d >> $O/tv.txt 2>&1 & TV=$!; }
 start_tv
 export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
-yes | sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" 2>&1 | tail -3
+yes | sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null 2>&1
 echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 2>&1 | tail -5; emulator -list-avds
 emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072 > /tmp/emu.txt 2>&1 &
 timeout 90 adb wait-for-device || { tail -20 /tmp/emu.txt; emulator -accel-check; kill $TV; adb kill-server; exit; }; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 15
@@ -36,16 +36,14 @@ for n in re.findall(r'<node [^>]*>',open('deneme/out/ui.xml',encoding='utf8').re
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n)[1]))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 echo "DOKUN $1 @ $(cat /tmp/xy)"; [ -s /tmp/xy ] && adb shell input tap $(cat /tmp/xy); sleep 2; }
-adb shell am start -W -n $P/.MainActivity; sleep 12; shot 1_app
-adb shell input keyevent HOME; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; shot 2_shade
-tapd "Ses aç"; tapd "Sessiz"; tapd "Oynat / duraklat"; tapd "Önceki"; tapd "Sonraki"; tapd "Ses kıs"; echo "--- TV"; cat $O/tv.txt
-adb shell input swipe 540 500 540 1100 400; sleep 2; shot 3_expanded
-tapd "Ana ekran"; tapd "Kanal yukarı"; tapd "Geri"; tapd "Kanal aşağı"
-tapd "Bilgisayar"; sleep 1; shot 4_switch_pc; sleep 12; shot 5_pc_fail
-tapd "Salon TV"; sleep 3; shot 6_back_tv
-adb shell cmd uimode night yes; sleep 4; shot 7_dark
-kill $TV; sleep 8; shot 8_lost; start_tv; sleep 2; tapd "Bağlan"; sleep 4; shot 9_reconnect; cat $O/tv.txt
-adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 3; shot 10_lock; tapd "Ses aç"; shot 11_lock_tap
+adb shell settings put secure lock_screen_show_silent_notifications 1; adb shell settings put secure lock_screen_show_notifications 1
+adb shell am start -W -n $P/.MainActivity; sleep 10
+adb shell input keyevent HOME; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; shot 1_shade
+tapd "Ses aç"; tapd "Oynat / duraklat"; tapd "Yatak TV"; sleep 2; shot 2_tv2; tapd "Kanal yukarı"
+tapd "Bilgisayar"; shot 3_pc; sleep 10; shot 4_pc_fail; cp $O/ui.xml $O/ui_pc.xml
+adb shell cmd statusbar collapse; sleep 2; adb shell cmd statusbar expand-notifications; sleep 2; shot 5_pc_reopen
+tapd "Salon TV"; sleep 2; shot 6_tv1; tapd "Collapse"; shot 7_collapsed; tapd "Sessiz"
+adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 3; shot 8_lock; tapd "Sonraki"; shot 9_lock_tap
 echo "--- TV"; cat $O/tv.txt; echo "--- SÜREÇ"; adb shell pidof $P; adb logcat -d | grep -E "FATAL EXCEPTION|Bad notification|RemoteServiceException|E AndroidRuntime" | head -20
 
 kill $TV; adb emu kill; sleep 2; adb kill-server; date

@@ -88,7 +88,6 @@ object QuickRemote {
                     val on = d.address == current?.address
                     setTextViewText(id, d.name)
                     setInt(id, "setBackgroundResource", if (on) R.drawable.nc_btn_accent else R.drawable.nc_btn)
-                    setTextColor(id, if (on) 0xFFFFFFFF.toInt() else c.getColor(R.color.nc_fg))
                     setOnClickPendingIntent(id, service(c, DEVICE + d.address))
                 }
             }
@@ -107,6 +106,8 @@ object QuickRemote {
             .setCustomContentView(views(false))
             .setCustomBigContentView(views(true))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)  // kilit ekranında da kullanılabilsin
+            // Renkli ön plan bildirimi: Android bunu bildirimlerin en üstünde tutar, sessiz bölüme düşmez.
+            .setColor(c.getColor(R.color.nc_bg)).setColorized(true)
             .setShowWhen(false)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setContentIntent(open)
