@@ -193,10 +193,10 @@ class HidKeyboard(private val context: Context) {
 
     /** Kullanıcının seçtiği cihaza bağlan. */
     fun connect(address: String) = onMain {
-        if (host?.address == address) return@onMain
+        if (host?.address == address && !expectDrop) return@onMain
         onSelect(address)
         aim(address)
-        begin()
+        begin()  // cihaz tam ayrılıyorsa kapanınca yeniden bağlanılır
     }
 
     private fun aim(address: String) {
@@ -253,6 +253,8 @@ class HidKeyboard(private val context: Context) {
         releaseAll()
         expectDrop = true
         try { hid?.disconnect(d) } catch (_: SecurityException) {}
+        // Sistem kapanışı bildirmezse takılı kalma.
+        main.postDelayed({ if (expectDrop && host === d) disconnected(d) }, 3_000)
     }
 
     private fun auto() {
@@ -279,7 +281,6 @@ class HidKeyboard(private val context: Context) {
             // Önce eski cihazın kapanması beklenir; kapanınca onDisconnected buraya döner.
             setState(HidState.CONNECTING, null, deviceName(device), address)
             drop()
-            later(3_000) { host = null; expectDrop = false; begin() }
             return
         }
         open(device)
@@ -365,7 +366,7 @@ class HidKeyboard(private val context: Context) {
             onHostDisconnected()
             if (expectDrop || paused) {
                 expectDrop = false
-                if (target != null && target != device.address) later(300) { begin() }
+                if (target != null) later(400) { begin() }
                 else { target = null; setState(if (registered) HidState.READY else HidState.OFF, null) }
                 return
             }

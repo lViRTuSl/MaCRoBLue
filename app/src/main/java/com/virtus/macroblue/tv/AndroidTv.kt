@@ -89,7 +89,7 @@ class AndroidTv(private val context: Context, private val scope: CoroutineScope,
         runCatching {
             nsd.resolveService(i, object : NsdManager.ResolveListener {
                 override fun onServiceResolved(r: NsdServiceInfo) {
-                    val all = if (Build.VERSION.SDK_INT >= 34) r.hostAddresses else listOfNotNull(r.host)
+                    val all = (if (Build.VERSION.SDK_INT >= 34) r.hostAddresses else emptyList()).ifEmpty { listOfNotNull(r.host) }
                     (all.firstOrNull { it is java.net.Inet4Address } ?: all.firstOrNull())?.hostAddress?.let { h ->
                         val tv = TvFound(r.serviceName, h)
                         found.update { l -> (l.filterNot { it.name == tv.name } + tv).sortedBy { it.name } }
