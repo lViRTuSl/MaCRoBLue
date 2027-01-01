@@ -39,10 +39,7 @@ echo "DOKUN $1 @ $(cat /tmp/xy)"; [ -s /tmp/xy ] && adb shell input tap $(cat /t
 adb shell settings put secure lock_screen_show_silent_notifications 1; adb shell settings put secure lock_screen_show_notifications 1
 adb shell am start -W -n $P/.MainActivity; sleep 10
 adb shell input keyevent HOME; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; shot 1_shade
-tapd "Ses aç"; tapd "Oynat / duraklat"; tapd "Yatak TV"; sleep 2; shot 2_tv2; tapd "Kanal yukarı"
-tapd "Bilgisayar"; shot 3_pc; sleep 10; shot 4_pc_fail; cp $O/ui.xml $O/ui_pc.xml
-adb shell cmd statusbar collapse; sleep 2; adb shell cmd statusbar expand-notifications; sleep 2; shot 5_pc_reopen
-tapd "Salon TV"; sleep 2; shot 6_tv1; tapd "Collapse"; shot 7_collapsed; tapd "Sessiz"
+tapd "Ses aç"; tapd "Oynat / duraklat"; tapd "Collapse"; shot 2_collapsed; tapd "Ses kıs"; tapd "Sonraki"; adb shell settings put system font_scale 1.3; sleep 4; shot 3_bigfont; adb shell settings put system font_scale 1.0; sleep 3; kill $TV; sleep 9; shot 4_lost; start_tv; sleep 1; tapd "Bağlan"; sleep 3; shot 5_reconnect
 adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 3; shot 8_lock; tapd "Sonraki"; shot 9_lock_tap
 echo "--- TV"; cat $O/tv.txt; echo "--- SÜREÇ"; adb shell pidof $P; adb logcat -d | grep -E "FATAL EXCEPTION|Bad notification|RemoteServiceException|E AndroidRuntime" | head -20
 

@@ -73,7 +73,11 @@ object QuickRemote {
                 show(R.id.connect, can)
                 if (can) setOnClickPendingIntent(R.id.connect, service(c, DEVICE + current!!.address))
             }
-            if (!big) return@apply
+            if (!big) {
+                show(R.id.device, connected)
+                setTextViewText(R.id.device, listOfNotNull(name, macro).joinToString(" · "))
+                return@apply
+            }
             val tv = connected && current?.kind == DeviceKind.TV.name
             show(R.id.row_tv, tv)
             if (tv) TV.forEach { (id, u) -> setOnClickPendingIntent(id, service(c, KEY + u)) }

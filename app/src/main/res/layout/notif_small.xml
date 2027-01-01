@@ -1,22 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" tools:ignore="SpUsage" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <!-- Daraltılmış bildirimde içerik en çok 48dp: 14 ad + 34 tuş. Yazı dp'dir, büyük yazı ayarında taşmasın. -->
+    <TextView android:id="@+id/device" android:layout_width="match_parent" android:layout_height="14dp" android:ellipsize="end" android:gravity="center_vertical"
+        android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/nc_fg" android:textSize="11dp" />
     <LinearLayout android:id="@+id/row_media" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <ImageButton android:id="@+id/vol_down" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+        <ImageButton android:id="@+id/vol_down" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
             android:background="@drawable/nc_btn" android:scaleType="center"
             android:src="@drawable/nc_vol_down" android:tint="@color/nc_fg" android:contentDescription="Ses kıs" />
-        <ImageButton android:id="@+id/vol_up" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+        <ImageButton android:id="@+id/vol_up" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn" android:scaleType="center"
             android:src="@drawable/nc_vol_up" android:tint="@color/nc_fg" android:contentDescription="Ses aç" />
-        <ImageButton android:id="@+id/mute" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+        <ImageButton android:id="@+id/mute" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn" android:scaleType="center"
             android:src="@drawable/nc_mute" android:tint="@color/nc_fg" android:contentDescription="Sessiz" />
-        <ImageButton android:id="@+id/prev" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+        <ImageButton android:id="@+id/prev" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn" android:scaleType="center"
             android:src="@drawable/nc_prev" android:tint="@color/nc_fg" android:contentDescription="Önceki" />
-        <ImageButton android:id="@+id/play" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+        <ImageButton android:id="@+id/play" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn_accent" android:scaleType="center"
             android:src="@drawable/nc_play" android:tint="@color/nc_fg" android:contentDescription="Oynat / duraklat" />
-        <ImageButton android:id="@+id/next" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+        <ImageButton android:id="@+id/next" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
             android:layout_marginStart="6dp" android:background="@drawable/nc_btn" android:scaleType="center"
             android:src="@drawable/nc_next" android:tint="@color/nc_fg" android:contentDescription="Sonraki" />
     </LinearLayout>
