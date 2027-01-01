@@ -66,7 +66,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 - `main`'e her gönderim derler, yayınlamaz (`0.0.N-dev` adlı çıktı).
 - **Yayın:** `CHANGELOG_LATEST.md` yazılır, sahibi "yayınla" der, `vX.Y.Z` etiketi itilir. Sürüm adı etiketten, `versionCode` 100 + çalışma numarasından gelir. Uygulamalar sürümü kendisi bulur.
-- Bazı geliştirme ortamlarında etiket gönderme izni yoktu; 1.3.4 yayını sahibinin tarayıcısından, GitHub'ın sürüm sayfasından yapıldı.
+- Bazı geliştirme ortamlarında etiket gönderme izni yoktu; 1.3.4 ve 1.4.0 yayınları sahibinin tarayıcısından, GitHub'ın sürüm sayfasından yapıldı.
 - Yalnız belge değişen commit'te mesaja `[skip ci]` yaz (iş akışında yol süzgeci yok).
 
 ## 7. İmza
@@ -99,7 +99,7 @@ gradle assembleRelease        # JDK 17, Android SDK 35; KEYSTORE_FILE yoksa debu
 
 En yeni üstte. Her iş buraya tarihli olarak eklenir.
 
-- **2027-01-01 · 1.4.0** Sahibi "4K SMART TV" bağlanıp kopuyor diye bildirdi; her modern cihazda çalışan kumanda istedi ve sormadan yayınlamayı onayladı. Bluetooth bağlantısı durum makinesi olarak yeniden yazıldı, Android TV için Wi-Fi yolu eklendi (Bluetooth'ta yeni Android'lerin reddi aşılamadığı için), ekleme penceresi ve hata kartı türe göre ayrıldı. Ayrıca düzeltilenler: 15 sn'lik eski zamanlayıcının yeni denemeyi kesmesi, açılışta çifte kayıt, arama sürerken bağlanma, pencere açıkken uygulama kapanırsa sonraki açılışta çökme. Deneme: TV protokolü JVM'de, Python ile yazılmış sahte TV'ye karşı (TLS 1.2 ve 1.3; eşleşme, yanlış kod, tuş, metin, reddedilme) geçti; gerisi yalnız derlendi. Gerçek cihazda denenmedi.
+- **2027-01-01 · 1.4.0** Sahibi "4K SMART TV" bağlanıp kopuyor diye bildirdi; her modern cihazda çalışan kumanda istedi ve sormadan yayınlamayı onayladı. Bluetooth bağlantısı durum makinesi olarak yeniden yazıldı, Android TV için Wi-Fi yolu eklendi (Bluetooth'ta yeni Android'lerin reddi aşılamadığı için), ekleme penceresi ve hata kartı türe göre ayrıldı. Ayrıca düzeltilenler: 15 sn'lik eski zamanlayıcının yeni denemeyi kesmesi, açılışta çifte kayıt, arama sürerken bağlanma, pencere açıkken uygulama kapanırsa sonraki açılışta çökme. Deneme: TV protokolü JVM'de, Python ile yazılmış sahte TV'ye karşı (TLS 1.2 ve 1.3; eşleşme, yanlış kod, tuş, metin, reddedilme) geçti; gerisi yalnız derlendi. Gerçek cihazda denenmedi. Commit `4964039` ve `ed41bab`; yayın sahibinin isteğiyle GitHub sürüm sayfasından `ed41bab` üzerinde açıldı.
 - **2026-12-30** Devir belgesi, `AGENTS.md` ve `CLAUDE.md` eklendi. Kod değişmedi, sürüm çıkmadı.
 - **2026-12-30** Belgeler sahibinin onayıyla ana dala alındı.
 - **2026-12-26 · 1.3.6** Windows uyumu (QoS, rapor yanıtları), eşleştirmeyi uygulamanın yürütmesi, geçici ad. Surface'te denenmedi.
